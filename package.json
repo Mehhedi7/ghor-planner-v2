@@ -9,9 +9,20 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.2",
+    "@react-three/postprocessing": "^3.2.2",
+    "@types/three": "^0.187.0",
+    "firebase": "^13.5.0",
+    "jspdf": "^4.2.1",
+    "lucide-react": "^1.89.0",
     "next": "16.5.1",
+    "postprocessing": "^6.39.6",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "three": "^0.187.0",
+    "three-gpu-pathtracer": "^0.0.31",
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",

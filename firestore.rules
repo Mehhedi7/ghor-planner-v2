@@ -1,0 +1,194 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following data structures:
+//
+// Collection: designs
+// Document ID: {designId}
+// Fields:
+//   - userId: string (required, immutable, 1..128 chars) - Owner's Firebase Auth UID
+//   - name: string (required, 1..150 chars) - Design display name
+//   - plotLength: number (required, > 0 and <= 1000) - Plot length in feet
+//   - plotWidth: number (required, > 0 and <= 1000) - Plot width in feet
+//   - unit: string (required, enum: ['feet', 'katha', 'decimal', 'sqft']) - Display unit
+//   - floors: int (required, 1..15) - Number of floors
+//   - floorHeight: number (required, 6..30) - Floor height in feet
+//   - wallThickness: number (required, 3..24) - Wall thickness in inches
+//   - futureFoundation: bool (optional) - Whether future foundation expansion is enabled
+//   - data: map (required, max 50 keys; optional floors <= 30 entries; optional notes <= 20000 chars) - Design payload
+//   - shareEnabled: bool (required) - Whether public read-only sharing is active
+//   - shareSlug: string | null (required, null or 1..128 chars) - Share URL slug
+//   - createdAt: timestamp (required, immutable, == request.time on create)
+//   - updatedAt: timestamp (required, == request.time on create and update)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny for all unmatched collections and subcollections
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the request is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if authenticated user matches a given userId
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Check if authenticated user owns the existing design document
+    function isDesignOwner() {
+      return isOwner(resource.data.userId);
+    }
+
+    // Check if the design is publicly shared
+    function isSharedDesign() {
+      return resource.data.shareEnabled == true;
+    }
+
+    // Verify userId matches authenticated user on create
+    function uidUnchanged() {
+      return isAuthenticated() &&
+        'userId' in request.resource.data &&
+        request.resource.data.userId == request.auth.uid;
+    }
+
+    // Ensure userId is not modified on update
+    function uidNotModified() {
+      return 'userId' in request.resource.data &&
+        'userId' in resource.data &&
+        request.resource.data.userId == resource.data.userId;
+    }
+
+    // Validate required fields exist
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    // Validate document contains only allowed fields
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    // Ensure immutable fields were not modified on update
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Validate string type and length bounds
+    function isValidString(val, minLen, maxLen) {
+      return val is string &&
+        val.size() >= minLen &&
+        val.size() <= maxLen;
+    }
+
+    // ===============================================================
+    // Domain Validators (Used in BOTH create and update)
+    // ===============================================================
+
+    function isValidDesignDataPayload(payload) {
+      return payload is map &&
+        payload.size() <= 50 &&
+        (!('floors' in payload) ||
+          (payload.floors is list && payload.floors.size() <= 30) ||
+          (payload.floors is map && payload.floors.size() <= 30)) &&
+        (!('notes' in payload) ||
+          payload.notes == null ||
+          isValidString(payload.notes, 0, 20000));
+    }
+
+    function isValidDesign(data) {
+      let requiredFields = [
+        'userId',
+        'name',
+        'plotLength',
+        'plotWidth',
+        'unit',
+        'floors',
+        'floorHeight',
+        'wallThickness',
+        'data',
+        'shareEnabled',
+        'shareSlug',
+        'createdAt',
+        'updatedAt'
+      ];
+      let allowedFields = [
+        'userId',
+        'name',
+        'plotLength',
+        'plotWidth',
+        'unit',
+        'floors',
+        'floorHeight',
+        'wallThickness',
+        'futureFoundation',
+        'data',
+        'shareEnabled',
+        'shareSlug',
+        'createdAt',
+        'updatedAt'
+      ];
+      let validUnits = ['feet', 'katha', 'decimal', 'sqft'];
+
+      return hasRequiredFields(data, requiredFields) &&
+        hasOnlyAllowedFields(data, allowedFields) &&
+        isValidString(data.userId, 1, 128) &&
+        isValidString(data.name, 1, 150) &&
+        data.plotLength is number && data.plotLength > 0 && data.plotLength <= 1000 &&
+        data.plotWidth is number && data.plotWidth > 0 && data.plotWidth <= 1000 &&
+        data.unit is string && data.unit in validUnits &&
+        data.floors is int && data.floors >= 1 && data.floors <= 15 &&
+        data.floorHeight is number && data.floorHeight >= 6 && data.floorHeight <= 30 &&
+        data.wallThickness is number && data.wallThickness >= 3 && data.wallThickness <= 24 &&
+        (!('futureFoundation' in data) || data.futureFoundation is bool) &&
+        isValidDesignDataPayload(data.data) &&
+        data.shareEnabled is bool &&
+        (data.shareSlug == null || isValidString(data.shareSlug, 1, 128)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /designs/{designId} {
+      // Allow reading shared designs (even unauthenticated) or owner's own designs.
+      // Supports queries:
+      //   - where('userId', '==', request.auth.uid)
+      //   - where('shareSlug', '==', slug) + where('shareEnabled', '==', true)
+      allow read: if isSharedDesign() || isDesignOwner();
+
+      // Signed-in users may create designs attributed to their own UID with server timestamps.
+      allow create: if isAuthenticated() &&
+        uidUnchanged() &&
+        isValidDesign(request.resource.data) &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time;
+
+      // Signed-in owners may update their own designs while preserving userId and createdAt.
+      allow update: if isDesignOwner() &&
+        uidNotModified() &&
+        areImmutableFieldsUnchanged(['userId', 'createdAt']) &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.updatedAt == request.time &&
+        isValidDesign(request.resource.data);
+
+      // Signed-in owners may delete their own designs.
+      allow delete: if isDesignOwner();
+    }
+  }
+}
