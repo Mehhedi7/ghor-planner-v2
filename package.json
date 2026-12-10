@@ -5,6 +5,8 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "build:static": "node -e \"const {execSync}=require('child_process'); execSync('npx next build',{stdio:'inherit',env:{...process.env,STATIC_EXPORT:'1'}});\"",
+    "deploy:firebase": "npm run build:static && npx -y firebase-tools@latest deploy --only hosting,firestore:rules",
     "start": "next start",
     "lint": "eslint"
   },

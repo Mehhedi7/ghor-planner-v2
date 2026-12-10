@@ -1,11 +1,24 @@
 {
   "firestore": {
-    "rules": "firestore.rules",
-    "indexes": "firestore.indexes.json"
+    "rules": "firestore.rules"
   },
-  "auth": {
-    "providers": {
-      "emailPassword": true
-    }
+  "hosting": {
+    "public": "out",
+    "cleanUrls": true,
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "rewrites": [
+      {
+        "source": "/editor/**",
+        "destination": "/editor/_.html"
+      },
+      {
+        "source": "/share/**",
+        "destination": "/share/_.html"
+      }
+    ]
   }
 }
