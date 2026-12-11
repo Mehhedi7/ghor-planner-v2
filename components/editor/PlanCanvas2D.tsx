@@ -1,7 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { usePlannerStore } from "@/store/usePlannerStore";
+import { CheckSquare } from "lucide-react";
+import { SelectedEntry, usePlannerStore } from "@/store/usePlannerStore";
 import {
   computeStairMetrics,
   findOverlappingRoomIds,
@@ -20,7 +21,36 @@ type DragState =
   | { mode: "move-furniture"; id: string; startXFt: number; startYFt: number; origX: number; origY: number }
   | { mode: "resize-furniture"; id: string; startXFt: number; startYFt: number; origW: number; origL: number }
   | { mode: "move-opening"; id: string; widthFt: number }
+  | {
+      mode: "move-multi";
+      startXFt: number;
+      startYFt: number;
+      origRooms: Array<{ id: string; origX: number; origY: number }>;
+      origStairs: Array<{ id: string; origX: number; origY: number }>;
+      origFurn: Array<{ id: string; origX: number; origY: number }>;
+    }
+  | {
+      mode: "marquee";
+      startXFt: number;
+      startYFt: number;
+      curXFt: number;
+      curYFt: number;
+      additive: boolean;
+    }
   | null;
+
+function rectsIntersect(
+  ax1: number,
+  ay1: number,
+  ax2: number,
+  ay2: number,
+  bx1: number,
+  by1: number,
+  bx2: number,
+  by2: number
+): boolean {
+  return ax1 <= bx2 && ax2 >= bx1 && ay1 <= by2 && ay2 >= by1;
+}
 
 function findNearestRoomWall(
   px: number,
@@ -93,11 +123,14 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
     design,
     data,
     activeFloorIndex,
-    selected,
+    selectedItems,
     render2DMode,
     gridSnapFt,
     lang,
     setSelected,
+    setSelectedItems,
+    toggleSelectItem,
+    moveSelectedGroup,
     updateRoom,
     updateStair,
     updateFurniture,
@@ -110,6 +143,7 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
   const [drag, setDrag] = useState<DragState>(null);
   const [hoveredFurnId, setHoveredFurnId] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
+  const [multiSelectMode, setMultiSelectMode] = useState(false);
 
   if (!design) return null;
 
@@ -162,8 +196,15 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
   }
 
   function handlePointerMove(e: React.PointerEvent<SVGSVGElement>) {
-    if (!drag || readOnly) return;
+    if (!drag) return;
     const pt = clientToFeet(e.clientX, e.clientY);
+
+    if (drag.mode === "marquee") {
+      setDrag({ ...drag, curXFt: pt.x, curYFt: pt.y });
+      return;
+    }
+
+    if (readOnly) return;
 
     if (drag.mode === "move-opening") {
       const snapped = findNearestRoomWall(pt.x, pt.y, floor.rooms, drag.widthFt, gridSnapFt);
@@ -174,7 +215,15 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
     const dx = pt.x - drag.startXFt;
     const dy = pt.y - drag.startYFt;
 
-    if (drag.mode === "move-room") {
+    if (drag.mode === "move-multi") {
+      moveSelectedGroup({
+        dx,
+        dy,
+        origRooms: drag.origRooms,
+        origStairs: drag.origStairs,
+        origFurn: drag.origFurn,
+      });
+    } else if (drag.mode === "move-room") {
       updateRoom(drag.id, { x: snapValue(drag.origX + dx, gridSnapFt), y: snapValue(drag.origY + dy, gridSnapFt) });
     } else if (drag.mode === "resize-room") {
       const nextW = drag.handle === "s" ? drag.origW : Math.max(2, snapValue(drag.origW + dx, gridSnapFt));
@@ -199,7 +248,109 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
   }
 
   function handlePointerUp() {
+    if (drag?.mode === "marquee") {
+      const bx1 = Math.min(drag.startXFt, drag.curXFt);
+      const by1 = Math.min(drag.startYFt, drag.curYFt);
+      const bx2 = Math.max(drag.startXFt, drag.curXFt);
+      const by2 = Math.max(drag.startYFt, drag.curYFt);
+
+      if (bx2 - bx1 < 0.35 && by2 - by1 < 0.35) {
+        if (!drag.additive) setSelected(null);
+      } else {
+        const hits: SelectedEntry[] = [];
+        for (const r of floor.rooms) {
+          if (rectsIntersect(r.x, r.y, r.x + r.width, r.y + r.length, bx1, by1, bx2, by2)) {
+            hits.push({ kind: "room", id: r.id });
+          }
+        }
+        for (const f of floor.furniture) {
+          if (rectsIntersect(f.x, f.y, f.x + f.width, f.y + f.length, bx1, by1, bx2, by2)) {
+            hits.push({ kind: "furniture", id: f.id });
+          }
+        }
+        for (const st of floor.stairs) {
+          const m = computeStairMetrics(st, Number(design?.floorHeight) || 10);
+          if (rectsIntersect(st.x, st.y, st.x + m.boxWidth, st.y + m.boxLength, bx1, by1, bx2, by2)) {
+            hits.push({ kind: "stair", id: st.id });
+          }
+        }
+        for (const op of floor.openings) {
+          const rm = floor.rooms.find((r) => r.id === op.roomId);
+          if (!rm) continue;
+          let ox = rm.x;
+          let oy = rm.y;
+          if (op.wall === "north") {
+            ox = rm.x + op.offsetFt + op.widthFt / 2;
+            oy = rm.y;
+          } else if (op.wall === "south") {
+            ox = rm.x + op.offsetFt + op.widthFt / 2;
+            oy = rm.y + rm.length;
+          } else if (op.wall === "west") {
+            ox = rm.x;
+            oy = rm.y + op.offsetFt + op.widthFt / 2;
+          } else {
+            ox = rm.x + rm.width;
+            oy = rm.y + op.offsetFt + op.widthFt / 2;
+          }
+          if (ox >= bx1 && ox <= bx2 && oy >= by1 && oy <= by2) {
+            hits.push({ kind: "opening", id: op.id });
+          }
+        }
+        setSelectedItems(drag.additive ? [...selectedItems, ...hits] : hits);
+      }
+    }
     setDrag(null);
+  }
+
+  const selKeys = new Set(selectedItems.map((x) => `${x.kind}:${x.id}`));
+  const isSingleSelected = selectedItems.length === 1;
+
+  function beginMultiDrag(e: React.PointerEvent, startXFt: number, startYFt: number) {
+    pushSnapshot();
+    (e.target as Element).setPointerCapture?.(e.pointerId);
+    setDrag({
+      mode: "move-multi",
+      startXFt,
+      startYFt,
+      origRooms: floor.rooms
+        .filter((r) => selKeys.has(`room:${r.id}`))
+        .map((r) => ({ id: r.id, origX: r.x, origY: r.y })),
+      origStairs: floor.stairs
+        .filter((st) => selKeys.has(`stair:${st.id}`))
+        .map((st) => ({ id: st.id, origX: st.x, origY: st.y })),
+      origFurn: floor.furniture
+        .filter((fn) => selKeys.has(`furniture:${fn.id}`))
+        .map((fn) => ({ id: fn.id, origX: fn.x, origY: fn.y })),
+    });
+  }
+
+  function handleCanvasItemDown(
+    e: React.PointerEvent,
+    entry: SelectedEntry,
+    startSingleDrag: () => void
+  ) {
+    e.stopPropagation();
+    const additive = e.shiftKey || e.ctrlKey || e.metaKey || multiSelectMode;
+    const alreadySelected = selKeys.has(`${entry.kind}:${entry.id}`);
+
+    if (additive) {
+      toggleSelectItem(entry);
+      return;
+    }
+
+    if (readOnly) {
+      setSelected(entry);
+      return;
+    }
+
+    if (alreadySelected && selectedItems.length > 1) {
+      const pt = clientToFeet(e.clientX, e.clientY);
+      beginMultiDrag(e, pt.x, pt.y);
+      return;
+    }
+
+    setSelected(entry);
+    startSingleDrag();
   }
 
   const gridLinesX = [];
@@ -217,6 +368,43 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
         </div>
       )}
 
+      {!readOnly && (
+        <div className="absolute top-3 left-3 z-10 flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setMultiSelectMode((v) => !v)}
+            title={
+              lang === "bn"
+                ? "একাধিক ঘর বা বস্তু নির্বাচন করুন (অথবা Shift+ক্লিক / বক্স ড্র্যাগ)"
+                : "Select multiple rooms or objects (or Shift+Click / drag box)"
+            }
+            className={`h-8 px-2.5 rounded-xl border text-[11px] font-medium shadow-xs inline-flex items-center gap-1.5 cursor-pointer transition ${
+              multiSelectMode
+                ? "bg-[#14532d] text-white border-[#14532d]"
+                : "bg-white/95 text-zinc-700 border-zinc-200 hover:bg-zinc-50"
+            }`}
+          >
+            <CheckSquare className="w-3.5 h-3.5" />
+            <span>{lang === "bn" ? "মাল্টি-সিলেক্ট" : "Multi-Select"}</span>
+          </button>
+
+          {selectedItems.length > 0 && (
+            <div className="h-8 px-2.5 rounded-xl border border-emerald-200 bg-white/95 text-[11px] font-medium text-[#14532d] shadow-xs inline-flex items-center gap-2">
+              <span>
+                {selectedItems.length} {lang === "bn" ? "নির্বাচিত" : "selected"}
+              </span>
+              <button
+                type="button"
+                onClick={() => setSelected(null)}
+                className="text-zinc-500 hover:text-zinc-900 underline cursor-pointer"
+              >
+                {lang === "bn" ? "বাতিল" : "Clear"}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
       <div className="absolute bottom-3 right-3 z-10 flex items-center gap-1 rounded-xl border border-zinc-200 bg-white/95 p-1 shadow-xs">
         <button type="button" onClick={() => setZoom((z) => Math.max(0.6, +(z - 0.15).toFixed(2)))} className="w-8 h-8 rounded-lg hover:bg-zinc-100 text-sm font-medium text-zinc-800 cursor-pointer" aria-label="Zoom out">−</button>
         <span className="px-1.5 text-xs font-mono text-zinc-600">{Math.round(zoom * 100)}%</span>
@@ -231,16 +419,28 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
         onPointerDown={(e) => {
-          if (e.target === svgRef.current) setSelected(null);
+          if (e.target === svgRef.current) {
+            const pt = clientToFeet(e.clientX, e.clientY);
+            const additive = e.shiftKey || e.ctrlKey || e.metaKey || multiSelectMode;
+            svgRef.current?.setPointerCapture?.(e.pointerId);
+            setDrag({
+              mode: "marquee",
+              startXFt: pt.x,
+              startYFt: pt.y,
+              curXFt: pt.x,
+              curYFt: pt.y,
+              additive,
+            });
+          }
         }}
       >
         <Svg2DPatterns />
 
         {hasCustomFloorSize && (
-          <rect x={0} y={0} width={plotW} height={plotL} fill="none" stroke="#a1a1aa" strokeWidth={0.14} strokeDasharray="0.5 0.35" />
+          <rect x={0} y={0} width={plotW} height={plotL} fill="none" stroke="#a1a1aa" strokeWidth={0.14} strokeDasharray="0.5 0.35" pointerEvents="none" />
         )}
 
-        <rect x={floorOx} y={floorOy} width={floorW} height={floorL} fill="#ffffff" stroke={hasCustomFloorSize ? "#14532d" : "#18181b"} strokeWidth={0.22} />
+        <rect x={floorOx} y={floorOy} width={floorW} height={floorL} fill="#ffffff" stroke={hasCustomFloorSize ? "#14532d" : "#18181b"} strokeWidth={0.22} pointerEvents="none" />
 
         <g pointerEvents="none">
           {gridLinesX.map((x) => (
@@ -259,7 +459,7 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
         </text>
 
         {floor.rooms.map((room) => {
-          const isSelected = selected?.kind === "room" && selected.id === room.id;
+          const isSelected = selKeys.has(`room:${room.id}`);
           const isOverlap = overlappingIds.has(room.id);
           const style = ROOM_STYLES[room.type] || ROOM_STYLES.bedroom;
 
@@ -274,18 +474,17 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
                 stroke={isOverlap ? "#dc2626" : isSelected ? "#14532d" : colored ? "#27272a" : "#09090b"}
                 strokeWidth={isSelected ? Math.max(wallFt, 0.35) : colored ? wallFt : 0.16}
                 className={readOnly ? "" : "cursor-move"}
-                onPointerDown={(e) => {
-                  e.stopPropagation();
-                  setSelected({ kind: "room", id: room.id });
-                  if (readOnly) return;
-                  pushSnapshot();
-                  const pt = clientToFeet(e.clientX, e.clientY);
-                  (e.target as Element).setPointerCapture?.(e.pointerId);
-                  setDrag({ mode: "move-room", id: room.id, startXFt: pt.x, startYFt: pt.y, origX: room.x, origY: room.y });
-                }}
+                onPointerDown={(e) =>
+                  handleCanvasItemDown(e, { kind: "room", id: room.id }, () => {
+                    pushSnapshot();
+                    const pt = clientToFeet(e.clientX, e.clientY);
+                    (e.target as Element).setPointerCapture?.(e.pointerId);
+                    setDrag({ mode: "move-room", id: room.id, startXFt: pt.x, startYFt: pt.y, origX: room.x, origY: room.y });
+                  })
+                }
               />
 
-              {isSelected && !readOnly && (
+              {isSelected && isSingleSelected && !readOnly && (
                 <>
                   <rect x={room.x + room.width - 0.55} y={room.y + room.length - 0.55} width={1.1} height={1.1} fill="#14532d" stroke="#ffffff" strokeWidth={0.12} className="cursor-nwse-resize" onPointerDown={(e) => { e.stopPropagation(); pushSnapshot(); const pt = clientToFeet(e.clientX, e.clientY); (e.target as Element).setPointerCapture?.(e.pointerId); setDrag({ mode: "resize-room", id: room.id, handle: "se", startXFt: pt.x, startYFt: pt.y, origW: room.width, origL: room.length }); }} />
                   <rect x={room.x + room.width - 0.4} y={room.y + room.length / 2 - 0.5} width={0.8} height={1.0} fill="#14532d" stroke="#ffffff" strokeWidth={0.1} className="cursor-ew-resize" onPointerDown={(e) => { e.stopPropagation(); pushSnapshot(); const pt = clientToFeet(e.clientX, e.clientY); (e.target as Element).setPointerCapture?.(e.pointerId); setDrag({ mode: "resize-room", id: room.id, handle: "e", startXFt: pt.x, startYFt: pt.y, origW: room.width, origL: room.length }); }} />
@@ -297,7 +496,7 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
         })}
 
         {floor.stairs.map((stair) => {
-          const isSelected = selected?.kind === "stair" && selected.id === stair.id;
+          const isSelected = selKeys.has(`stair:${stair.id}`);
           const m = computeStairMetrics(stair, Number(design.floorHeight) || 10);
           const stepLines = Math.min(18, m.numTreads);
           const cx = stair.x + m.boxWidth / 2;
@@ -307,15 +506,14 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
             <g
               key={stair.id}
               className={readOnly ? "" : "cursor-move"}
-              onPointerDown={(e) => {
-                e.stopPropagation();
-                setSelected({ kind: "stair", id: stair.id });
-                if (readOnly) return;
-                pushSnapshot();
-                const pt = clientToFeet(e.clientX, e.clientY);
-                (e.target as Element).setPointerCapture?.(e.pointerId);
-                setDrag({ mode: "move-stair", id: stair.id, startXFt: pt.x, startYFt: pt.y, origX: stair.x, origY: stair.y });
-              }}
+              onPointerDown={(e) =>
+                handleCanvasItemDown(e, { kind: "stair", id: stair.id }, () => {
+                  pushSnapshot();
+                  const pt = clientToFeet(e.clientX, e.clientY);
+                  (e.target as Element).setPointerCapture?.(e.pointerId);
+                  setDrag({ mode: "move-stair", id: stair.id, startXFt: pt.x, startYFt: pt.y, origX: stair.x, origY: stair.y });
+                })
+              }
             >
               <g transform={`translate(${cx}, ${cy}) rotate(${m.rotDeg}) translate(${-m.rawWidth / 2}, ${-m.rawLength / 2})`}>
                 <rect x={0} y={0} width={m.rawWidth} height={m.rawLength} fill={colored ? "#e4e4e7" : "#ffffff"} stroke={isSelected ? "#14532d" : "#27272a"} strokeWidth={isSelected ? 0.24 : 0.14} />
@@ -339,7 +537,7 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
                 <text x={stair.x + Math.max(4.8, m.boxWidth) / 2} y={stair.y - 0.58} textAnchor="middle" fontSize={0.62} fontWeight={600} fill="#18181b">Stair • {m.numRisers} steps</text>
               </g>
 
-              {isSelected && !readOnly && (
+              {isSelected && isSingleSelected && !readOnly && (
                 <g className="cursor-pointer" onPointerDown={(e) => { e.stopPropagation(); rotateSelected(); }}>
                   <circle cx={stair.x + Math.max(4.8, m.boxWidth) + 0.75} cy={stair.y - 0.78} r={0.62} fill="#14532d" stroke="#ffffff" strokeWidth={0.1} />
                   <text x={stair.x + Math.max(4.8, m.boxWidth) + 0.75} y={stair.y - 0.54} textAnchor="middle" fontSize={0.78} fontWeight={700} fill="#ffffff" pointerEvents="none">↻</text>
@@ -350,7 +548,7 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
         })}
 
         {floor.furniture.map((item) => {
-          const isSelected = selected?.kind === "furniture" && selected.id === item.id;
+          const isSelected = selKeys.has(`furniture:${item.id}`);
           const isHovered = hoveredFurnId === item.id;
 
           return (
@@ -358,28 +556,27 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
               <g
                 transform={`translate(${item.x}, ${item.y})`}
                 className={readOnly ? "" : "cursor-move"}
-                onPointerDown={(e) => {
-                  e.stopPropagation();
-                  setSelected({ kind: "furniture", id: item.id });
-                  if (readOnly) return;
-                  pushSnapshot();
-                  const pt = clientToFeet(e.clientX, e.clientY);
-                  (e.target as Element).setPointerCapture?.(e.pointerId);
-                  setDrag({ mode: "move-furniture", id: item.id, startXFt: pt.x, startYFt: pt.y, origX: item.x, origY: item.y });
-                }}
+                onPointerDown={(e) =>
+                  handleCanvasItemDown(e, { kind: "furniture", id: item.id }, () => {
+                    pushSnapshot();
+                    const pt = clientToFeet(e.clientX, e.clientY);
+                    (e.target as Element).setPointerCapture?.(e.pointerId);
+                    setDrag({ mode: "move-furniture", id: item.id, startXFt: pt.x, startYFt: pt.y, origX: item.x, origY: item.y });
+                  })
+                }
               >
                 <Svg2DFurniture item={item} colored={colored} />
-                {isSelected && <rect x={-0.08} y={-0.08} width={item.width + 0.16} height={item.length + 0.16} fill="none" stroke="#14532d" strokeWidth={0.14} pointerEvents="none" />}
+                {isSelected && <rect x={-0.08} y={-0.08} width={item.width + 0.16} height={item.length + 0.16} fill="none" stroke="#14532d" strokeWidth={0.16} pointerEvents="none" />}
               </g>
 
-              {(isSelected || isHovered) && (
+              {((isSelected && isSingleSelected) || isHovered) && (
                 <g pointerEvents="none">
                   <rect x={item.x + item.width / 2 - 2.6} y={item.y - 1.35} width={5.2} height={1.1} rx={0.25} fill="#18181b" />
                   <text x={item.x + item.width / 2} y={item.y - 0.62} textAnchor="middle" fontSize={0.58} fontWeight={500} fill="#ffffff">{item.label}</text>
                 </g>
               )}
 
-              {isSelected && !readOnly && (
+              {isSelected && isSingleSelected && !readOnly && (
                 <rect x={item.x + item.width - 0.45} y={item.y + item.length - 0.45} width={0.9} height={0.9} fill="#14532d" stroke="#ffffff" strokeWidth={0.1} className="cursor-nwse-resize" onPointerDown={(e) => { e.stopPropagation(); pushSnapshot(); const pt = clientToFeet(e.clientX, e.clientY); (e.target as Element).setPointerCapture?.(e.pointerId); setDrag({ mode: "resize-furniture", id: item.id, startXFt: pt.x, startYFt: pt.y, origW: item.width, origL: item.length }); }} />
               )}
             </g>
@@ -389,7 +586,7 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
         {floor.openings.map((op) => {
           const room = floor.rooms.find((r) => r.id === op.roomId);
           if (!room) return null;
-          const isSelected = selected?.kind === "opening" && selected.id === op.id;
+          const isSelected = selKeys.has(`opening:${op.id}`);
 
           let x1 = room.x;
           let y1 = room.y;
@@ -459,14 +656,13 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
             <g
               key={op.id}
               className={readOnly ? "" : "cursor-grab active:cursor-grabbing"}
-              onPointerDown={(e) => {
-                e.stopPropagation();
-                setSelected({ kind: "opening", id: op.id });
-                if (readOnly) return;
-                pushSnapshot();
-                (e.target as Element).setPointerCapture?.(e.pointerId);
-                setDrag({ mode: "move-opening", id: op.id, widthFt: op.widthFt });
-              }}
+              onPointerDown={(e) =>
+                handleCanvasItemDown(e, { kind: "opening", id: op.id }, () => {
+                  pushSnapshot();
+                  (e.target as Element).setPointerCapture?.(e.pointerId);
+                  setDrag({ mode: "move-opening", id: op.id, widthFt: op.widthFt });
+                })
+              }
             >
               <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="transparent" strokeWidth={1.8} />
               <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#ffffff" strokeWidth={wallFt + 0.14} />
@@ -511,6 +707,19 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
             </g>
           );
         })}
+        {drag?.mode === "marquee" && (
+          <rect
+            x={Math.min(drag.startXFt, drag.curXFt)}
+            y={Math.min(drag.startYFt, drag.curYFt)}
+            width={Math.abs(drag.curXFt - drag.startXFt)}
+            height={Math.abs(drag.curYFt - drag.startYFt)}
+            fill="rgba(20, 83, 45, 0.08)"
+            stroke="#14532d"
+            strokeWidth={0.14}
+            strokeDasharray="0.45 0.3"
+            pointerEvents="none"
+          />
+        )}
       </svg>
     </div>
   );

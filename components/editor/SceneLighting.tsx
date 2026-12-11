@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Component, Suspense, useEffect, useMemo } from "react";
+import React, { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { ContactShadows, Environment, Lightformer } from "@react-three/drei";
 import {
@@ -85,23 +85,6 @@ const TIME_PRESETS: Record<TimeOfDay, TimePreset> = {
     interiorFillIntensity: 1.15,
   },
 };
-
-class HdriErrorBoundary extends Component<
-  { fallback: React.ReactNode; children: React.ReactNode },
-  { hasError: boolean }
-> {
-  constructor(props: { fallback: React.ReactNode; children: React.ReactNode }) {
-    super(props);
-    this.state = { hasError: false };
-  }
-  static getDerivedStateFromError() {
-    return { hasError: true };
-  }
-  render() {
-    if (this.state.hasError) return this.props.fallback;
-    return this.props.children;
-  }
-}
 
 function FallbackEnvironment({ intensity }: { intensity: number }) {
   return (
@@ -266,21 +249,8 @@ export function SceneLighting({
         />
       )}
 
-      {/* Free CC0 Poly Haven 1k HDRI with safe Lightformer fallback */}
-      {!isWireOnly && (
-        <HdriErrorBoundary
-          fallback={<FallbackEnvironment intensity={preset.envIntensity} />}
-        >
-          <Suspense
-            fallback={<FallbackEnvironment intensity={preset.envIntensity} />}
-          >
-            <Environment
-              files="/hdri/sky_1k.hdr"
-              environmentIntensity={preset.envIntensity}
-            />
-          </Suspense>
-        </HdriErrorBoundary>
-      )}
+      {/* Built-in Lightformer architectural studio rig (consistent, instant, zero HDRI pop) */}
+      {!isWireOnly && <FallbackEnvironment intensity={preset.envIntensity} />}
 
       {/* Matte neutral ground plane */}
       <mesh

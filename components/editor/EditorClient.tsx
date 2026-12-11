@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Camera,
@@ -41,7 +41,7 @@ export function EditorClient({
     design,
     data,
     activeFloorIndex,
-    selected,
+    selectedItems,
     viewMode,
     render2DMode,
     render3DMode,
@@ -94,6 +94,8 @@ export function EditorClient({
   const [copiedLink, setCopiedLink] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [retryingSave, setRetryingSave] = useState(false);
+  const [navigatingBack, setNavigatingBack] = useState(false);
+  const router = useRouter();
 
   // Floor size modal draft state
   const [draftWidth, setDraftWidth] = useState("");
@@ -103,6 +105,14 @@ export function EditorClient({
 
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const backTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    router.prefetch(readOnly ? "/" : "/dashboard");
+    return () => {
+      if (backTimerRef.current) clearTimeout(backTimerRef.current);
+    };
+  }, [router, readOnly]);
 
   const showToast = useCallback((msg: string) => {
     setToastMsg(msg);
@@ -202,14 +212,14 @@ export function EditorClient({
         return;
       }
       if (e.key === "Delete" || e.key === "Backspace") {
-        if (usePlannerStore.getState().selected) {
+        if (usePlannerStore.getState().selectedItems.length > 0) {
           e.preventDefault();
           deleteSelected();
         }
         return;
       }
       if (e.key.toLowerCase() === "r" && !e.ctrlKey && !e.metaKey) {
-        if (usePlannerStore.getState().selected) {
+        if (usePlannerStore.getState().selectedItems.length > 0) {
           e.preventDefault();
           rotateSelected();
         }
@@ -318,18 +328,52 @@ export function EditorClient({
     }
   }
 
+  async function handleGoBack() {
+    if (navigatingBack) return;
+    setNavigatingBack(true);
+    const target = readOnly ? "/" : "/dashboard";
+
+    if (saveTimerRef.current) {
+      clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+
+    const st = usePlannerStore.getState();
+    if (!readOnly && st.saveStatus === "unsaved" && st.design) {
+      await Promise.race([
+        performSave(),
+        new Promise((resolve) => setTimeout(resolve, 450)),
+      ]);
+    }
+
+    const prevPath =
+      typeof window !== "undefined" ? window.location.pathname : "";
+    router.push(target);
+
+    if (typeof window !== "undefined") {
+      backTimerRef.current = setTimeout(() => {
+        if (window.location.pathname === prevPath) {
+          window.location.assign(target);
+        }
+      }, 350);
+    }
+  }
+
   return (
     <div className="h-dvh flex flex-col bg-white text-zinc-900 overflow-hidden">
       {/* Top Bar */}
       <header className="h-14 border-b border-zinc-200 bg-white px-2.5 sm:px-4 flex items-center justify-between gap-2 shrink-0 z-20">
         <div className="flex items-center gap-2 min-w-0">
-          <Link
-            href={readOnly ? "/" : "/dashboard"}
-            className="inline-flex items-center justify-center w-9 h-9 rounded-xl border border-zinc-200 hover:bg-zinc-50 text-zinc-700 shrink-0"
+          <button
+            type="button"
+            onClick={() => void handleGoBack()}
+            disabled={navigatingBack}
+            className="inline-flex items-center justify-center w-9 h-9 rounded-xl border border-zinc-200 hover:bg-zinc-50 text-zinc-700 shrink-0 cursor-pointer disabled:opacity-60"
             title={readOnly ? "Home" : "Back to My Designs"}
+            aria-label={readOnly ? "Home" : "Back to My Designs"}
           >
             <ArrowLeft className="w-4 h-4" />
-          </Link>
+          </button>
 
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 min-w-0">
@@ -799,14 +843,19 @@ export function EditorClient({
                 <Undo2 className="w-4 h-4" />
               </button>
             )}
-            {!readOnly && selected && (
+            {!readOnly && selectedItems.length > 0 && (
               <button
                 type="button"
                 onClick={deleteSelected}
-                className="min-h-[42px] w-10 rounded-xl border border-red-200 bg-red-50/95 text-red-700 shadow-md inline-flex items-center justify-center cursor-pointer"
+                className="relative min-h-[42px] w-10 rounded-xl border border-red-200 bg-red-50/95 text-red-700 shadow-md inline-flex items-center justify-center cursor-pointer"
                 aria-label="Delete selected"
               >
                 <Trash2 className="w-4 h-4" />
+                {selectedItems.length > 1 && (
+                  <span className="absolute -top-1.5 -right-1.5 min-w-4 h-4 px-1 rounded-full bg-red-600 text-white text-[9px] font-bold flex items-center justify-center">
+                    {selectedItems.length}
+                  </span>
+                )}
               </button>
             )}
           </div>

@@ -1122,22 +1122,25 @@ export function SiteContext3D({
             clipPlanes={clipPlanes}
           />
 
-          {/* Decorative front shrubs */}
-          {[centerX - gateWidth / 2 - 3.2, centerX + gateWidth / 2 + 3.2].map((sx, idx) => (
-            <mesh
-              key={`shrub_${idx}`}
-              position={[sx, 0.85, wallS - 1.4]}
-              castShadow={showSolid}
-            >
-              <dodecahedronGeometry args={[1.05, 1]} />
-              <meshStandardMaterial
-                color={showSolid ? "#4d7c45" : "#ffffff"}
-                roughness={0.85}
-                flatShading
-                clippingPlanes={clipPlanes}
-              />
-            </mesh>
-          ))}
+          {/* Decorative front shrubs beside main gate */}
+          {details.showBoundaryWall &&
+            [centerX - gateWidth / 2 - 3.2, centerX + gateWidth / 2 + 3.2].map(
+              (sx, idx) => (
+                <mesh
+                  key={`shrub_${idx}`}
+                  position={[sx, 0.85, wallS - 1.4]}
+                  castShadow={showSolid}
+                >
+                  <dodecahedronGeometry args={[1.05, 1]} />
+                  <meshStandardMaterial
+                    color={showSolid ? "#4d7c45" : "#ffffff"}
+                    roughness={0.85}
+                    flatShading
+                    clippingPlanes={clipPlanes}
+                  />
+                </mesh>
+              )
+            )}
         </group>
       )}
 

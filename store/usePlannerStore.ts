@@ -23,6 +23,8 @@ export type SelectedItem =
   | { kind: "opening"; id: string }
   | null;
 
+export type SelectedEntry = Exclude<SelectedItem, null>;
+
 export type Render2DMode = "colored" | "line";
 export type Render3DMode = "realistic" | "wireframe" | "both";
 export type CutawayAxis = "height" | "front";
@@ -32,6 +34,7 @@ interface PlannerState {
   data: DesignData;
   activeFloorIndex: number;
   selected: SelectedItem;
+  selectedItems: SelectedEntry[];
   viewMode: "2d" | "3d";
   render2DMode: Render2DMode;
   render3DMode: Render3DMode;
@@ -66,6 +69,16 @@ interface PlannerState {
   setGridSnapFt: (snap: 0.5 | 1) => void;
   setLang: (lang: Language) => void;
   setSelected: (sel: SelectedItem) => void;
+  setSelectedItems: (items: SelectedEntry[]) => void;
+  toggleSelectItem: (item: SelectedEntry) => void;
+  moveSelectedGroup: (args: {
+    dx: number;
+    dy: number;
+    origRooms: Array<{ id: string; origX: number; origY: number }>;
+    origStairs: Array<{ id: string; origX: number; origY: number }>;
+    origFurn: Array<{ id: string; origX: number; origY: number }>;
+  }) => void;
+  nudgeSelectedItems: (dx: number, dy: number) => void;
   setSaveStatus: (status: "saved" | "saving" | "unsaved" | "error") => void;
   setSizeWarning: (warn: boolean) => void;
   updateDesignMeta: (partial: Partial<DesignRecord>) => void;
@@ -151,10 +164,17 @@ function ensureFloors(record: DesignRecord): DesignData {
       openings: [],
     };
   });
+  const rawDetails = record.data?.details;
   return {
     floors,
     notes: record.data?.notes ?? "",
-    details: { ...DEFAULT_STRUCTURE_DETAILS, ...(record.data?.details || {}) },
+    details: {
+      ...DEFAULT_STRUCTURE_DETAILS,
+      ...(rawDetails || {}),
+      showBoundaryWall: rawDetails?.boundaryExplicit
+        ? Boolean(rawDetails.showBoundaryWall)
+        : false,
+    },
   };
 }
 
@@ -174,6 +194,7 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
   data: { floors: [], details: { ...DEFAULT_STRUCTURE_DETAILS } },
   activeFloorIndex: 0,
   selected: null,
+  selectedItems: [],
   viewMode: "2d",
   render2DMode: "colored",
   render3DMode: "realistic",
@@ -213,6 +234,7 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
       data: ensureFloors(record),
       activeFloorIndex: 0,
       selected: null,
+      selectedItems: [],
       render2DMode: saved2D,
       render3DMode: saved3D,
       isMobileDevice: mobile,
@@ -242,12 +264,153 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
   setIncludeCommonObjects: (includeCommonObjects) =>
     set({ includeCommonObjects }),
   setActiveFloor: (activeFloorIndex) =>
-    set({ activeFloorIndex, selected: null }),
+    set({ activeFloorIndex, selected: null, selectedItems: [] }),
   setShowAllFloors3D: (showAllFloors3D) => set({ showAllFloors3D }),
   setExplodedGapFt: (explodedGapFt) => set({ explodedGapFt }),
   setGridSnapFt: (gridSnapFt) => set({ gridSnapFt }),
   setLang: (lang) => set({ lang }),
-  setSelected: (selected) => set({ selected }),
+  setSelected: (selected) =>
+    set({ selected, selectedItems: selected ? [selected] : [] }),
+  setSelectedItems: (items) => {
+    const seen = new Set<string>();
+    const deduped: SelectedEntry[] = [];
+    for (const it of items) {
+      const k = `${it.kind}:${it.id}`;
+      if (!seen.has(k)) {
+        seen.add(k);
+        deduped.push(it);
+      }
+    }
+    set({
+      selectedItems: deduped,
+      selected: deduped.length > 0 ? deduped[deduped.length - 1] : null,
+    });
+  },
+  toggleSelectItem: (item) =>
+    set((s) => {
+      const exists = s.selectedItems.some(
+        (x) => x.kind === item.kind && x.id === item.id
+      );
+      const next = exists
+        ? s.selectedItems.filter(
+            (x) => !(x.kind === item.kind && x.id === item.id)
+          )
+        : [...s.selectedItems, item];
+      return {
+        selectedItems: next,
+        selected: next.length > 0 ? next[next.length - 1] : null,
+      };
+    }),
+  moveSelectedGroup: ({ dx, dy, origRooms, origStairs, origFurn }) => {
+    const s = get();
+    if (!s.design) return;
+    const plotW = Number(s.design.plotWidth) || 30;
+    const plotL = Number(s.design.plotLength) || 40;
+    const snapDx = snapValue(dx, s.gridSnapFt);
+    const snapDy = snapValue(dy, s.gridSnapFt);
+
+    set({
+      data: mapActiveFloor(s.data, s.activeFloorIndex, (f) => {
+        const effW = f.floorWidth ?? plotW;
+        const effL = f.floorLength ?? plotL;
+        const effOx = f.offsetX ?? 0;
+        const effOy = f.offsetY ?? 0;
+
+        const roomOrigMap = new Map(origRooms.map((r) => [r.id, r]));
+        const stairOrigMap = new Map(origStairs.map((st) => [st.id, st]));
+        const furnOrigMap = new Map(origFurn.map((fn) => [fn.id, fn]));
+
+        const movedRoomBounds: Array<{
+          oldRoom: Room;
+          dx: number;
+          dy: number;
+        }> = [];
+
+        const nextRooms = f.rooms.map((r) => {
+          const orig = roomOrigMap.get(r.id);
+          if (!orig) return r;
+          const nextRoom = clampRoomToPlot(
+            { ...r, x: orig.origX + snapDx, y: orig.origY + snapDy },
+            effW,
+            effL,
+            effOx,
+            effOy
+          );
+          movedRoomBounds.push({
+            oldRoom: r,
+            dx: nextRoom.x - r.x,
+            dy: nextRoom.y - r.y,
+          });
+          return nextRoom;
+        });
+
+        const nextStairs = f.stairs.map((st) => {
+          const orig = stairOrigMap.get(st.id);
+          if (!orig) return st;
+          return {
+            ...st,
+            x: Math.max(effOx, Math.min(effOx + effW - 2, snapValue(orig.origX + dx, s.gridSnapFt))),
+            y: Math.max(effOy, Math.min(effOy + effL - 2, snapValue(orig.origY + dy, s.gridSnapFt))),
+          };
+        });
+
+        const nextFurn = f.furniture.map((fn) => {
+          const orig = furnOrigMap.get(fn.id);
+          if (orig) {
+            return {
+              ...fn,
+              x: Math.max(effOx, Math.min(effOx + effW - 1, snapValue(orig.origX + dx, s.gridSnapFt))),
+              y: Math.max(effOy, Math.min(effOy + effL - 1, snapValue(orig.origY + dy, s.gridSnapFt))),
+            };
+          }
+          // Carry unselected interior furniture along with a moved selected room
+          const cx = fn.x + fn.width / 2;
+          const cy = fn.y + fn.length / 2;
+          for (const mr of movedRoomBounds) {
+            if (
+              cx >= mr.oldRoom.x &&
+              cx <= mr.oldRoom.x + mr.oldRoom.width &&
+              cy >= mr.oldRoom.y &&
+              cy <= mr.oldRoom.y + mr.oldRoom.length
+            ) {
+              return {
+                ...fn,
+                x: Math.round((fn.x + mr.dx) * 100) / 100,
+                y: Math.round((fn.y + mr.dy) * 100) / 100,
+              };
+            }
+          }
+          return fn;
+        });
+
+        return {
+          ...f,
+          rooms: nextRooms,
+          stairs: nextStairs,
+          furniture: nextFurn,
+        };
+      }),
+      saveStatus: "unsaved",
+    });
+  },
+  nudgeSelectedItems: (dx, dy) => {
+    const s = get();
+    if (!s.design || s.selectedItems.length === 0) return;
+    const floor = s.data.floors[s.activeFloorIndex];
+    if (!floor) return;
+    const selKeys = new Set(s.selectedItems.map((x) => `${x.kind}:${x.id}`));
+    const origRooms = floor.rooms
+      .filter((r) => selKeys.has(`room:${r.id}`))
+      .map((r) => ({ id: r.id, origX: r.x, origY: r.y }));
+    const origStairs = floor.stairs
+      .filter((st) => selKeys.has(`stair:${st.id}`))
+      .map((st) => ({ id: st.id, origX: st.x, origY: st.y }));
+    const origFurn = floor.furniture
+      .filter((fn) => selKeys.has(`furniture:${fn.id}`))
+      .map((fn) => ({ id: fn.id, origX: fn.x, origY: fn.y }));
+    s.pushSnapshot();
+    s.moveSelectedGroup({ dx, dy, origRooms, origStairs, origFurn });
+  },
   setSaveStatus: (saveStatus) => set({ saveStatus }),
   setSizeWarning: (sizeWarning) => set({ sizeWarning }),
   updateDesignMeta: (partial) =>
@@ -267,6 +430,7 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
           ...DEFAULT_STRUCTURE_DETAILS,
           ...(s.data.details || {}),
           ...patch,
+          ...("showBoundaryWall" in patch ? { boundaryExplicit: true } : {}),
         },
       },
       saveStatus: "unsaved",
@@ -349,6 +513,7 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
       data: { ...s.data, floors: nextFloors },
       activeFloorIndex: newIndex,
       selected: null,
+      selectedItems: [],
       saveStatus: "unsaved",
     });
   },
@@ -376,6 +541,7 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
       data: { ...s.data, floors: filtered },
       activeFloorIndex: Math.min(s.activeFloorIndex, filtered.length - 1),
       selected: null,
+      selectedItems: [],
       saveStatus: "unsaved",
     });
   },
@@ -482,6 +648,7 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
         stairs: [...f.stairs, ...newStairs],
       })),
       selected: { kind: "room", id },
+      selectedItems: [{ kind: "room", id }],
       saveStatus: "unsaved",
     });
   },
@@ -582,6 +749,9 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
 
   deleteRoom: (id) => {
     const s = get();
+    const nextItems = s.selectedItems.filter(
+      (x) => !(x.kind === "room" && x.id === id)
+    );
     set({
       past: [...s.past.slice(-39), structuredClone(s.data)],
       future: [],
@@ -590,7 +760,8 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
         rooms: f.rooms.filter((r) => r.id !== id),
         openings: f.openings.filter((o) => o.roomId !== id),
       })),
-      selected: s.selected?.id === id ? null : s.selected,
+      selectedItems: nextItems,
+      selected: nextItems.length > 0 ? nextItems[nextItems.length - 1] : null,
       saveStatus: "unsaved",
     });
   },
@@ -612,6 +783,7 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
         stairs: [...f.stairs, stair],
       })),
       selected: { kind: "stair", id },
+      selectedItems: [{ kind: "stair", id }],
       saveStatus: "unsaved",
     });
   },
@@ -633,6 +805,9 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
 
   deleteStair: (id) => {
     const s = get();
+    const nextItems = s.selectedItems.filter(
+      (x) => !(x.kind === "stair" && x.id === id)
+    );
     set({
       past: [...s.past.slice(-39), structuredClone(s.data)],
       future: [],
@@ -640,7 +815,8 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
         ...f,
         stairs: f.stairs.filter((st) => st.id !== id),
       })),
-      selected: s.selected?.id === id ? null : s.selected,
+      selectedItems: nextItems,
+      selected: nextItems.length > 0 ? nextItems[nextItems.length - 1] : null,
       saveStatus: "unsaved",
     });
   },
@@ -662,6 +838,7 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
         furniture: [...f.furniture, item],
       })),
       selected: { kind: "furniture", id },
+      selectedItems: [{ kind: "furniture", id }],
       saveStatus: "unsaved",
     });
   },
@@ -685,6 +862,9 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
 
   deleteFurniture: (id) => {
     const s = get();
+    const nextItems = s.selectedItems.filter(
+      (x) => !(x.kind === "furniture" && x.id === id)
+    );
     set({
       past: [...s.past.slice(-39), structuredClone(s.data)],
       future: [],
@@ -692,7 +872,8 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
         ...f,
         furniture: f.furniture.filter((fn) => fn.id !== id),
       })),
-      selected: s.selected?.id === id ? null : s.selected,
+      selectedItems: nextItems,
+      selected: nextItems.length > 0 ? nextItems[nextItems.length - 1] : null,
       saveStatus: "unsaved",
     });
   },
@@ -709,6 +890,7 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
         openings: [...f.openings, opening],
       })),
       selected: { kind: "opening", id },
+      selectedItems: [{ kind: "opening", id }],
       saveStatus: "unsaved",
     });
   },
@@ -732,6 +914,9 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
 
   deleteOpening: (id) => {
     const s = get();
+    const nextItems = s.selectedItems.filter(
+      (x) => !(x.kind === "opening" && x.id === id)
+    );
     set({
       past: [...s.past.slice(-39), structuredClone(s.data)],
       future: [],
@@ -739,73 +924,125 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
         ...f,
         openings: f.openings.filter((o) => o.id !== id),
       })),
-      selected: s.selected?.id === id ? null : s.selected,
+      selectedItems: nextItems,
+      selected: nextItems.length > 0 ? nextItems[nextItems.length - 1] : null,
       saveStatus: "unsaved",
     });
   },
 
   rotateSelected: () => {
     const s = get();
-    if (!s.selected) return;
-    const floor = s.data.floors[s.activeFloorIndex];
-    if (!floor) return;
+    const items = s.selectedItems.length > 0 ? s.selectedItems : s.selected ? [s.selected] : [];
+    if (items.length === 0 || !s.design) return;
+    const plotW = Number(s.design.plotWidth) || 30;
+    const plotL = Number(s.design.plotLength) || 40;
 
-    if (s.selected.kind === "room") {
-      const r = floor.rooms.find((rm) => rm.id === s.selected?.id);
-      if (!r) return;
-      s.updateRoom(
-        r.id,
-        {
-          width: r.length,
-          length: r.width,
-          rotation: ((r.rotation + 90) % 360) as 0 | 90 | 180 | 270,
-        },
-        true
-      );
-    } else if (s.selected.kind === "furniture") {
-      const fn = floor.furniture.find((f) => f.id === s.selected?.id);
-      if (!fn) return;
-      s.updateFurniture(
-        fn.id,
-        {
-          width: fn.length,
-          length: fn.width,
-          rotation: ((fn.rotation + 90) % 360) as 0 | 90 | 180 | 270,
-        },
-        true
-      );
-    } else if (s.selected.kind === "stair") {
-      const st = floor.stairs.find((x) => x.id === s.selected?.id);
-      if (!st) return;
-      const dirs: ("north" | "east" | "south" | "west")[] = [
-        "north",
-        "east",
-        "south",
-        "west",
-      ];
-      const next = dirs[(dirs.indexOf(st.direction) + 1) % 4];
-      s.updateStair(st.id, { direction: next }, true);
-    } else if (s.selected.kind === "opening") {
-      const op = floor.openings.find((o) => o.id === s.selected?.id);
-      if (!op) return;
-      const dirs: ("north" | "east" | "south" | "west")[] = [
-        "north",
-        "east",
-        "south",
-        "west",
-      ];
-      const next = dirs[(dirs.indexOf(op.wall) + 1) % 4];
-      s.updateOpening(op.id, { wall: next }, true);
+    if (items.length === 1) {
+      const only = items[0];
+      const floor = s.data.floors[s.activeFloorIndex];
+      if (!floor) return;
+      if (only.kind === "room") {
+        const r = floor.rooms.find((rm) => rm.id === only.id);
+        if (!r) return;
+        s.updateRoom(r.id, { width: r.length, length: r.width, rotation: ((r.rotation + 90) % 360) as 0 | 90 | 180 | 270 }, true);
+        return;
+      }
+      if (only.kind === "furniture") {
+        const fn = floor.furniture.find((f) => f.id === only.id);
+        if (!fn) return;
+        s.updateFurniture(fn.id, { width: fn.length, length: fn.width, rotation: ((fn.rotation + 90) % 360) as 0 | 90 | 180 | 270 }, true);
+        return;
+      }
+      if (only.kind === "stair") {
+        const st = floor.stairs.find((x) => x.id === only.id);
+        if (!st) return;
+        const dirs: ("north" | "east" | "south" | "west")[] = ["north", "east", "south", "west"];
+        s.updateStair(st.id, { direction: dirs[(dirs.indexOf(st.direction) + 1) % 4] }, true);
+        return;
+      }
+      if (only.kind === "opening") {
+        const op = floor.openings.find((o) => o.id === only.id);
+        if (!op) return;
+        const dirs: ("north" | "east" | "south" | "west")[] = ["north", "east", "south", "west"];
+        s.updateOpening(op.id, { wall: dirs[(dirs.indexOf(op.wall) + 1) % 4] }, true);
+        return;
+      }
     }
+
+    const roomIds = new Set(items.filter((x) => x.kind === "room").map((x) => x.id));
+    const stairIds = new Set(items.filter((x) => x.kind === "stair").map((x) => x.id));
+    const furnIds = new Set(items.filter((x) => x.kind === "furniture").map((x) => x.id));
+    const openingIds = new Set(items.filter((x) => x.kind === "opening").map((x) => x.id));
+    const dirs: ("north" | "east" | "south" | "west")[] = ["north", "east", "south", "west"];
+
+    set({
+      past: [...s.past.slice(-39), structuredClone(s.data)],
+      future: [],
+      data: mapActiveFloor(s.data, s.activeFloorIndex, (f) => {
+        const effW = f.floorWidth ?? plotW;
+        const effL = f.floorLength ?? plotL;
+        const effOx = f.offsetX ?? 0;
+        const effOy = f.offsetY ?? 0;
+        return {
+          ...f,
+          rooms: f.rooms.map((r) =>
+            roomIds.has(r.id)
+              ? clampRoomToPlot(
+                  { ...r, width: r.length, length: r.width, rotation: ((r.rotation + 90) % 360) as 0 | 90 | 180 | 270 },
+                  effW,
+                  effL,
+                  effOx,
+                  effOy
+                )
+              : r
+          ),
+          stairs: f.stairs.map((st) =>
+            stairIds.has(st.id)
+              ? { ...st, direction: dirs[(dirs.indexOf(st.direction) + 1) % 4] }
+              : st
+          ),
+          furniture: f.furniture.map((fn) =>
+            furnIds.has(fn.id)
+              ? { ...fn, width: fn.length, length: fn.width, rotation: ((fn.rotation + 90) % 360) as 0 | 90 | 180 | 270 }
+              : fn
+          ),
+          openings: f.openings.map((op) =>
+            openingIds.has(op.id)
+              ? { ...op, wall: dirs[(dirs.indexOf(op.wall) + 1) % 4] }
+              : op
+          ),
+        };
+      }),
+      saveStatus: "unsaved",
+    });
   },
 
   deleteSelected: () => {
     const s = get();
-    if (!s.selected) return;
-    if (s.selected.kind === "room") s.deleteRoom(s.selected.id);
-    if (s.selected.kind === "stair") s.deleteStair(s.selected.id);
-    if (s.selected.kind === "furniture") s.deleteFurniture(s.selected.id);
-    if (s.selected.kind === "opening") s.deleteOpening(s.selected.id);
+    const items = s.selectedItems.length > 0 ? s.selectedItems : s.selected ? [s.selected] : [];
+    if (items.length === 0) return;
+
+    const roomIds = new Set(items.filter((x) => x.kind === "room").map((x) => x.id));
+    const stairIds = new Set(items.filter((x) => x.kind === "stair").map((x) => x.id));
+    const furnIds = new Set(items.filter((x) => x.kind === "furniture").map((x) => x.id));
+    const openingIds = new Set(items.filter((x) => x.kind === "opening").map((x) => x.id));
+
+    set({
+      past: [...s.past.slice(-39), structuredClone(s.data)],
+      future: [],
+      data: mapActiveFloor(s.data, s.activeFloorIndex, (f) => ({
+        ...f,
+        rooms: f.rooms.filter((r) => !roomIds.has(r.id)),
+        stairs: f.stairs.filter((st) => !stairIds.has(st.id)),
+        furniture: f.furniture.filter((fn) => !furnIds.has(fn.id)),
+        openings: f.openings.filter(
+          (o) => !openingIds.has(o.id) && !roomIds.has(o.roomId)
+        ),
+      })),
+      selected: null,
+      selectedItems: [],
+      saveStatus: "unsaved",
+    });
   },
 
   undo: () =>
@@ -819,6 +1056,7 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
         data: previous,
         activeFloorIndex: Math.min(s.activeFloorIndex, previous.floors.length - 1),
         selected: null,
+        selectedItems: [],
         saveStatus: "unsaved",
       };
     }),
@@ -834,6 +1072,7 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
         data: next,
         activeFloorIndex: Math.min(s.activeFloorIndex, next.floors.length - 1),
         selected: null,
+        selectedItems: [],
         saveStatus: "unsaved",
       };
     }),

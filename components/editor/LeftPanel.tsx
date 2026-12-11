@@ -1,6 +1,19 @@
 "use client";
 
 import { useState } from "react";
+import {
+  AppWindow,
+  Bath,
+  BedDouble,
+  BedSingle,
+  Car,
+  CookingPot,
+  DoorOpen,
+  Package,
+  Sofa,
+  Sun,
+  UtensilsCrossed,
+} from "lucide-react";
 import { usePlannerStore } from "@/store/usePlannerStore";
 import {
   FURNITURE_LIBRARY,
@@ -8,8 +21,103 @@ import {
   ROOM_STYLES,
   UI_TEXT,
 } from "@/lib/constants";
-import { StairType } from "@/lib/types";
+import { RoomType, StairType } from "@/lib/types";
 import { Svg2DFurniture } from "./Svg2DFurniture";
+
+function RoomTypeIcon({ type, color }: { type: RoomType; color: string }) {
+  const cls = "w-4 h-4 shrink-0";
+  const style = { color };
+  switch (type) {
+    case "bedroom":
+      return <BedSingle className={cls} style={style} />;
+    case "master_bedroom":
+      return <BedDouble className={cls} style={style} />;
+    case "drawing":
+      return <Sofa className={cls} style={style} />;
+    case "dining":
+      return <UtensilsCrossed className={cls} style={style} />;
+    case "kitchen":
+      return <CookingPot className={cls} style={style} />;
+    case "bathroom":
+      return <Bath className={cls} style={style} />;
+    case "veranda":
+      return <Sun className={cls} style={style} />;
+    case "staircase":
+      return (
+        <svg viewBox="0 0 16 16" fill="none" stroke={color} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" className={cls}>
+          <path d="M2.5 13.5h3v-3h3v-3h3v-3h2" />
+          <path d="M4.5 6.5l5-4M9.5 2.5H7M9.5 2.5V5" />
+        </svg>
+      );
+    case "prayer":
+      return (
+        <svg viewBox="0 0 16 16" fill="none" stroke={color} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" className={cls}>
+          <path d="M3 13.5V8.2c0-2.7 2-4.6 5-6 3 1.4 5 3.3 5 6v5.3H3z" />
+          <path d="M6.8 6.4a1.9 1.9 0 002.4 2.3 1.5 1.5 0 01-2.4-2.3z" />
+        </svg>
+      );
+    case "store":
+      return <Package className={cls} style={style} />;
+    case "corridor":
+      return (
+        <svg viewBox="0 0 16 16" fill="none" stroke={color} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" className={cls}>
+          <line x1="2" y1="4" x2="14" y2="4" />
+          <line x1="2" y1="12" x2="14" y2="12" />
+          <path d="M4 8h8M10.5 6.2L12.5 8l-2 1.8M5.5 6.2L3.5 8l2 1.8" />
+        </svg>
+      );
+    case "garage":
+      return <Car className={cls} style={style} />;
+    case "lift":
+      return (
+        <svg viewBox="0 0 16 16" fill="none" stroke={color} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" className={cls}>
+          <rect x="3" y="2.5" width="10" height="11" rx="1.5" />
+          <path d="M8 5.2L6.2 7h3.6L8 5.2zM8 10.8L6.2 9h3.6L8 10.8z" fill={color} stroke="none" />
+        </svg>
+      );
+  }
+}
+
+function StairTypeIcon({ type }: { type: StairType }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="#18181b" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
+      {type === "straight" && (
+        <>
+          <rect x="7" y="3" width="10" height="18" rx="1" fill="#f4f4f5" />
+          <line x1="7" y1="7" x2="17" y2="7" />
+          <line x1="7" y1="10.5" x2="17" y2="10.5" />
+          <line x1="7" y1="14" x2="17" y2="14" />
+          <line x1="7" y1="17.5" x2="17" y2="17.5" />
+          <path d="M12 19V5M9.5 7.5L12 5l2.5 2.5" stroke="#14532d" strokeWidth={1.6} />
+        </>
+      )}
+      {type === "l_shape" && (
+        <>
+          <path d="M5 4h14v7h-7v9H5V4z" fill="#f4f4f5" />
+          <line x1="5" y1="14" x2="12" y2="14" />
+          <line x1="5" y1="17" x2="12" y2="17" />
+          <line x1="14" y1="4" x2="14" y2="11" />
+          <line x1="16.5" y1="4" x2="16.5" y2="11" />
+          <path d="M8.5 18.5V7.5h8.5" stroke="#14532d" strokeWidth={1.5} />
+          <polyline points="15,5.5 17.2,7.5 15,9.5" stroke="#14532d" strokeWidth={1.5} />
+        </>
+      )}
+      {type === "u_shape" && (
+        <>
+          <rect x="4" y="4" width="16" height="16" rx="1" fill="#f4f4f5" />
+          <line x1="12" y1="9.5" x2="12" y2="20" stroke="#18181b" strokeWidth={1.5} />
+          <line x1="4" y1="9.5" x2="20" y2="9.5" />
+          <line x1="4" y1="13" x2="12" y2="13" />
+          <line x1="4" y1="16.5" x2="12" y2="16.5" />
+          <line x1="12" y1="13" x2="20" y2="13" />
+          <line x1="12" y1="16.5" x2="20" y2="16.5" />
+          <path d="M8 18V6.5h8V18" stroke="#14532d" strokeWidth={1.5} />
+          <polyline points="14.2,16 16,18 17.8,16" stroke="#14532d" strokeWidth={1.5} />
+        </>
+      )}
+    </svg>
+  );
+}
 
 export function LeftPanel({ onItemAdded }: { onItemAdded?: () => void }) {
   const {
@@ -136,12 +244,14 @@ export function LeftPanel({ onItemAdded }: { onItemAdded?: () => void }) {
                     className="min-h-12 w-full rounded-xl border border-zinc-200 bg-white hover:border-[#14532d] hover:shadow-xs px-2.5 py-2 text-left transition-all cursor-pointer flex items-center gap-2.5"
                   >
                     <span
-                      className="w-7 h-7 rounded-lg border shrink-0"
+                      className="w-8 h-8 rounded-lg border shrink-0 flex items-center justify-center shadow-2xs"
                       style={{
                         backgroundColor: style.fill,
                         borderColor: style.accent,
                       }}
-                    />
+                    >
+                      <RoomTypeIcon type={tmpl.type} color={style.accent} />
+                    </span>
                     <div className="flex-1 min-w-0">
                       <div className="text-xs font-medium text-zinc-900 truncate">
                         {lang === "bn" ? tmpl.bn : tmpl.en}{" "}
@@ -182,8 +292,8 @@ export function LeftPanel({ onItemAdded }: { onItemAdded?: () => void }) {
                 onClick={() => handleAddStair(s.type)}
                 className="min-h-12 w-full rounded-xl border border-zinc-200 bg-white hover:border-[#14532d] hover:shadow-xs px-3.5 py-2.5 text-left transition-all cursor-pointer flex items-center gap-3"
               >
-                <span className="w-7 h-7 rounded-lg border border-zinc-300 bg-zinc-100 flex items-center justify-center text-xs font-mono text-zinc-700 shrink-0">
-                  🪜
+                <span className="w-8 h-8 rounded-lg border border-zinc-200 bg-zinc-50 flex items-center justify-center shrink-0">
+                  <StairTypeIcon type={s.type} />
                 </span>
                 <div>
                   <div className="text-xs font-medium text-zinc-900">
@@ -267,25 +377,35 @@ export function LeftPanel({ onItemAdded }: { onItemAdded?: () => void }) {
                 <button
                   type="button"
                   onClick={() => handleAddOpening("door")}
-                  className="min-h-11 w-full rounded-xl border border-zinc-200 bg-white hover:border-[#14532d] px-3.5 py-2.5 text-left cursor-pointer"
+                  className="min-h-12 w-full rounded-xl border border-zinc-200 bg-white hover:border-[#14532d] px-3 py-2 text-left cursor-pointer flex items-center gap-2.5"
                 >
-                  <div className="text-xs font-medium text-zinc-900">
-                    + {lang === "bn" ? "দরজা যোগ করুন" : "Add Door (3' × 7')"}
-                  </div>
-                  <div className="text-[11px] text-zinc-500">
-                    Places on selected or first room
+                  <span className="w-8 h-8 rounded-lg border border-amber-200 bg-amber-50 flex items-center justify-center shrink-0">
+                    <DoorOpen className="w-4 h-4 text-[#78350f]" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-xs font-medium text-zinc-900">
+                      + {lang === "bn" ? "দরজা যোগ করুন" : "Add Door (3' × 7')"}
+                    </div>
+                    <div className="text-[11px] text-zinc-500">
+                      Places on selected or first room
+                    </div>
                   </div>
                 </button>
                 <button
                   type="button"
                   onClick={() => handleAddOpening("window")}
-                  className="min-h-11 w-full rounded-xl border border-zinc-200 bg-white hover:border-[#14532d] px-3.5 py-2.5 text-left cursor-pointer"
+                  className="min-h-12 w-full rounded-xl border border-zinc-200 bg-white hover:border-[#14532d] px-3 py-2 text-left cursor-pointer flex items-center gap-2.5"
                 >
-                  <div className="text-xs font-medium text-zinc-900">
-                    + {lang === "bn" ? "জানালা যোগ করুন" : "Add Window (4' × 4')"}
-                  </div>
-                  <div className="text-[11px] text-zinc-500">
-                    Places on selected or first room
+                  <span className="w-8 h-8 rounded-lg border border-sky-200 bg-sky-50 flex items-center justify-center shrink-0">
+                    <AppWindow className="w-4 h-4 text-[#0284c7]" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-xs font-medium text-zinc-900">
+                      + {lang === "bn" ? "জানালা যোগ করুন" : "Add Window (4' × 4')"}
+                    </div>
+                    <div className="text-[11px] text-zinc-500">
+                      Places on selected or first room
+                    </div>
                   </div>
                 </button>
               </>

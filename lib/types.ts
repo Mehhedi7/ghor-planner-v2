@@ -126,6 +126,7 @@ export interface StructureDetailsConfig {
   showRooftopExtras: boolean;
   showChajja: boolean;
   showBoundaryWall: boolean;
+  boundaryExplicit?: boolean;
   showTrees: boolean;
   showRoad: boolean;
 }

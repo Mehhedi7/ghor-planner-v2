@@ -89,6 +89,8 @@ export function RightPanel() {
     data,
     activeFloorIndex,
     selected,
+    selectedItems,
+    gridSnapFt,
     lang,
     removeFloor,
     updateFloorSize,
@@ -98,6 +100,8 @@ export function RightPanel() {
     updateFurniture,
     updateOpening,
     updateDetails,
+    setSelected,
+    nudgeSelectedItems,
     rotateSelected,
     deleteSelected,
   } = usePlannerStore();
@@ -117,22 +121,31 @@ export function RightPanel() {
   const groundCoverage =
     plotArea > 0 ? Math.min(100, round2((groundArea / plotArea) * 100)) : 0;
 
+  const multiCount = selectedItems.length;
+  const isSingle = multiCount === 1;
   const selectedRoom =
-    selected?.kind === "room"
+    isSingle && selected?.kind === "room"
       ? floor?.rooms.find((r) => r.id === selected.id)
       : null;
   const selectedStair =
-    selected?.kind === "stair"
+    isSingle && selected?.kind === "stair"
       ? floor?.stairs.find((s) => s.id === selected.id)
       : null;
   const selectedFurniture =
-    selected?.kind === "furniture"
+    isSingle && selected?.kind === "furniture"
       ? floor?.furniture.find((f) => f.id === selected.id)
       : null;
   const selectedOpening =
-    selected?.kind === "opening"
+    isSingle && selected?.kind === "opening"
       ? floor?.openings.find((o) => o.id === selected.id)
       : null;
+
+  const groupCounts = {
+    rooms: selectedItems.filter((x) => x.kind === "room").length,
+    furniture: selectedItems.filter((x) => x.kind === "furniture").length,
+    stairs: selectedItems.filter((x) => x.kind === "stair").length,
+    openings: selectedItems.filter((x) => x.kind === "opening").length,
+  };
 
   return (
     <div className="flex flex-col h-full bg-[#f8f8f6]">
@@ -175,7 +188,7 @@ export function RightPanel() {
       <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
         {tab === "props" && (
           <>
-            {!selected && (
+            {multiCount === 0 && (
               <div className="space-y-3">
                 <p className="text-xs text-zinc-500 leading-relaxed">
                   {t.selectHint}
@@ -599,7 +612,122 @@ export function RightPanel() {
                 );
               })()}
 
-            {selected && (
+            {multiCount > 1 && (
+              <div className="space-y-3 text-xs">
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-[#14532d]">
+                      {multiCount}{" "}
+                      {lang === "bn" ? "টি আইটেম নির্বাচিত" : "Items Selected"}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setSelected(null)}
+                      className="text-[11px] font-medium text-zinc-600 hover:text-zinc-900 underline cursor-pointer"
+                    >
+                      {lang === "bn" ? "বাদ দিন" : "Clear"}
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 pt-0.5 text-[10px]">
+                    {groupCounts.rooms > 0 && (
+                      <span className="rounded-md bg-white border border-emerald-200 px-1.5 py-0.5 text-zinc-700 font-medium">
+                        {groupCounts.rooms} Room{groupCounts.rooms > 1 ? "s" : ""}
+                      </span>
+                    )}
+                    {groupCounts.furniture > 0 && (
+                      <span className="rounded-md bg-white border border-emerald-200 px-1.5 py-0.5 text-zinc-700 font-medium">
+                        {groupCounts.furniture} Object{groupCounts.furniture > 1 ? "s" : ""}
+                      </span>
+                    )}
+                    {groupCounts.stairs > 0 && (
+                      <span className="rounded-md bg-white border border-emerald-200 px-1.5 py-0.5 text-zinc-700 font-medium">
+                        {groupCounts.stairs} Stair{groupCounts.stairs > 1 ? "s" : ""}
+                      </span>
+                    )}
+                    {groupCounts.openings > 0 && (
+                      <span className="rounded-md bg-white border border-emerald-200 px-1.5 py-0.5 text-zinc-700 font-medium">
+                        {groupCounts.openings} Opening{groupCounts.openings > 1 ? "s" : ""}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-zinc-600 pt-1">
+                    {lang === "bn"
+                      ? "নির্বাচিত যেকোনো ঘর বা বস্তু টেনে একসাথে সরান।"
+                      : "Drag any highlighted item on the 2D plan to move the whole group together."}
+                  </p>
+                </div>
+
+                {(groupCounts.rooms > 0 ||
+                  groupCounts.furniture > 0 ||
+                  groupCounts.stairs > 0) && (
+                  <div className="rounded-xl border border-zinc-200 bg-white p-3 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-zinc-900">
+                        {lang === "bn" ? "একসাথে সরান" : "Move Group"}
+                      </span>
+                      <span className="text-[10px] font-mono text-zinc-400">
+                        step {gridSnapFt}ft
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-1.5 max-w-[165px] mx-auto">
+                      <div />
+                      <button
+                        type="button"
+                        onClick={() => nudgeSelectedItems(0, -gridSnapFt)}
+                        className="h-8 rounded-lg border border-zinc-300 bg-zinc-50 hover:bg-zinc-100 text-xs font-semibold text-zinc-800 cursor-pointer"
+                        title="Move Up"
+                      >
+                        ↑
+                      </button>
+                      <div />
+                      <button
+                        type="button"
+                        onClick={() => nudgeSelectedItems(-gridSnapFt, 0)}
+                        className="h-8 rounded-lg border border-zinc-300 bg-zinc-50 hover:bg-zinc-100 text-xs font-semibold text-zinc-800 cursor-pointer"
+                        title="Move Left"
+                      >
+                        ←
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => nudgeSelectedItems(0, gridSnapFt)}
+                        className="h-8 rounded-lg border border-zinc-300 bg-zinc-50 hover:bg-zinc-100 text-xs font-semibold text-zinc-800 cursor-pointer"
+                        title="Move Down"
+                      >
+                        ↓
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => nudgeSelectedItems(gridSnapFt, 0)}
+                        className="h-8 rounded-lg border border-zinc-300 bg-zinc-50 hover:bg-zinc-100 text-xs font-semibold text-zinc-800 cursor-pointer"
+                        title="Move Right"
+                      >
+                        →
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={rotateSelected}
+                    className="flex-1 min-h-9 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 text-xs font-medium text-zinc-800 cursor-pointer"
+                  >
+                    {lang === "bn" ? "সব ঘোরান" : "Rotate All"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={deleteSelected}
+                    className="flex-1 min-h-9 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-xs font-medium text-red-700 cursor-pointer"
+                  >
+                    {lang === "bn" ? `মুছুন (${multiCount})` : `Delete All (${multiCount})`}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {selected && isSingle && (
               <div className="flex gap-2 pt-2 border-t border-zinc-200">
                 <button
                   type="button"

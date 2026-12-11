@@ -42,7 +42,7 @@ export const DEFAULT_STRUCTURE_DETAILS = {
   showParapet: true,
   showRooftopExtras: true,
   showChajja: true,
-  showBoundaryWall: true,
+  showBoundaryWall: false,
   showTrees: true,
   showRoad: true,
 };

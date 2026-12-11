@@ -673,15 +673,14 @@ function FloorGroup3D({
 
   return (
     <group position={[0, elevY, 0]}>
-      {/* Structural slab with light architectural screed + 2ft scale grid */}
+      {/* Structural slab with clean light architectural screed + 2ft scale grid */}
       <PbrBoxMesh
         position={[fOx + fW / 2 - plotW / 2, -0.15, fOy + fL / 2 - plotL / 2]}
         size={[fW, 0.3, fL]}
-        color="#ebe8e0"
-        roughness={0.86}
-        textureGroup={textures.plaster}
-        repeatU={fW / PBR_SURFACES.plaster.tileSizeFt}
-        repeatV={fL / PBR_SURFACES.plaster.tileSizeFt}
+        color="#eceae3"
+        roughness={0.88}
+        repeatU={1}
+        repeatV={1}
         castShadow
         receiveShadow
         showSolid={showSolid}
@@ -1085,21 +1084,6 @@ export function Realistic3D({
           totalHeight={totalHeight}
           center={[siteBounds.centerX, siteBounds.centerZ]}
         />
-
-        {/* Plot footprint outline on ground (expands with custom floor dimensions) */}
-        <mesh
-          position={[siteBounds.centerX, -0.02, siteBounds.centerZ]}
-          rotation={[-Math.PI / 2, 0, 0]}
-        >
-          <planeGeometry args={[siteBounds.spanW, siteBounds.spanL]} />
-          <meshStandardMaterial
-            color={showSolid ? "#d3d7cd" : "#ffffff"}
-            roughness={0.95}
-            polygonOffset
-            polygonOffsetFactor={1}
-          />
-          <Edges color="#14532d" threshold={15} />
-        </mesh>
 
         {/* Building floors */}
         <group>
