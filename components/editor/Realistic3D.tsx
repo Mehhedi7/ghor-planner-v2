@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { ComponentRef } from "react";
 import * as THREE from "three";
 import { Canvas, useThree } from "@react-three/fiber";
 import { Edges, OrbitControls, useProgress } from "@react-three/drei";
@@ -31,6 +32,126 @@ import {
   clearSceneSnapshot,
   registerSceneSnapshot,
 } from "@/lib/pathTraceBridge";
+
+type CameraPreset = "iso" | "top" | "front";
+
+function CameraRig({
+  preset,
+  presetTrigger,
+  centerX,
+  centerZ,
+  extent,
+  totalHeight,
+}: {
+  preset: CameraPreset;
+  presetTrigger: number;
+  centerX: number;
+  centerZ: number;
+  extent: number;
+  totalHeight: number;
+}) {
+  const { camera, invalidate } = useThree();
+  const controlsRef = useRef<ComponentRef<typeof OrbitControls> | null>(null);
+
+  useEffect(() => {
+    const targetY = Math.min(8, totalHeight * 0.35);
+    let nextPos: [number, number, number];
+    let nextTarget: [number, number, number] = [centerX, targetY, centerZ];
+
+    if (preset === "top") {
+      nextTarget = [centerX, 0, centerZ];
+      nextPos = [centerX, Math.max(42, extent * 1.45), centerZ + 0.01];
+    } else if (preset === "front") {
+      nextPos = [
+        centerX,
+        Math.max(12, totalHeight * 0.75 + 6),
+        centerZ + Math.max(36, extent * 1.05),
+      ];
+    } else {
+      nextPos = [
+        centerX + extent * 0.62,
+        Math.max(26, totalHeight * 1.35 + extent * 0.52),
+        centerZ + extent * 0.78,
+      ];
+    }
+
+    camera.position.set(nextPos[0], nextPos[1], nextPos[2]);
+    if (controlsRef.current) {
+      controlsRef.current.target.set(nextTarget[0], nextTarget[1], nextTarget[2]);
+      controlsRef.current.update();
+    } else {
+      camera.lookAt(nextTarget[0], nextTarget[1], nextTarget[2]);
+    }
+    invalidate();
+  }, [preset, presetTrigger, centerX, centerZ, extent, totalHeight, camera, invalidate]);
+
+  return (
+    <OrbitControls
+      ref={controlsRef}
+      makeDefault
+      enableDamping
+      dampingFactor={0.08}
+      minPolarAngle={0}
+      maxPolarAngle={Math.PI / 2 - 0.03}
+      minDistance={10}
+      maxDistance={320}
+    />
+  );
+}
+
+function FloorScaleGrid({
+  width,
+  length,
+  offsetX,
+  offsetY,
+  plotW,
+  plotL,
+  clipPlanes,
+}: {
+  width: number;
+  length: number;
+  offsetX: number;
+  offsetY: number;
+  plotW: number;
+  plotL: number;
+  clipPlanes: THREE.Plane[];
+}) {
+  const geom = useMemo(() => {
+    const pts: number[] = [];
+    const step = 2;
+    const minX = offsetX - plotW / 2;
+    const maxX = offsetX + width - plotW / 2;
+    const minZ = offsetY - plotL / 2;
+    const maxZ = offsetY + length - plotL / 2;
+    const y = 0.015;
+
+    for (let x = minX; x <= maxX + 0.01; x += step) {
+      pts.push(x, y, minZ, x, y, maxZ);
+    }
+    for (let z = minZ; z <= maxZ + 0.01; z += step) {
+      pts.push(minX, y, z, maxX, y, z);
+    }
+
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
+    return g;
+  }, [width, length, offsetX, offsetY, plotW, plotL]);
+
+  useEffect(() => {
+    return () => geom.dispose();
+  }, [geom]);
+
+  return (
+    <lineSegments geometry={geom}>
+      <lineBasicMaterial
+        color="#71717a"
+        transparent
+        opacity={0.28}
+        clippingPlanes={clipPlanes}
+      />
+    </lineSegments>
+  );
+}
 
 function SceneBridgeSync() {
   const { scene, camera } = useThree();
@@ -552,21 +673,33 @@ function FloorGroup3D({
 
   return (
     <group position={[0, elevY, 0]}>
-      {/* Structural slab with PBR RCC concrete */}
+      {/* Structural slab with light architectural screed + 2ft scale grid */}
       <PbrBoxMesh
         position={[fOx + fW / 2 - plotW / 2, -0.15, fOy + fL / 2 - plotL / 2]}
         size={[fW, 0.3, fL]}
-        color="#d8d5ce"
-        roughness={0.9}
-        textureGroup={textures.concrete}
-        repeatU={fW / PBR_SURFACES.concrete.tileSizeFt}
-        repeatV={fL / PBR_SURFACES.concrete.tileSizeFt}
+        color="#ebe8e0"
+        roughness={0.86}
+        textureGroup={textures.plaster}
+        repeatU={fW / PBR_SURFACES.plaster.tileSizeFt}
+        repeatV={fL / PBR_SURFACES.plaster.tileSizeFt}
         castShadow
         receiveShadow
         showSolid={showSolid}
         showEdges={showEdges}
         clipPlanes={clipPlanes}
       />
+
+      {!showRoof && (
+        <FloorScaleGrid
+          width={fW}
+          length={fL}
+          offsetX={fOx}
+          offsetY={fOy}
+          plotW={plotW}
+          plotL={plotL}
+          clipPlanes={clipPlanes}
+        />
+      )}
 
       {/* Room floors matching 2D material types */}
       {floor.rooms.map((r) => {
@@ -864,6 +997,9 @@ export function Realistic3D({
   const showEdges = render3DMode === "wireframe" || render3DMode === "both";
   const textures = usePbrTextureCatalog(qualityTier, showSolid);
 
+  const [cameraPreset, setCameraPreset] = useState<CameraPreset>("iso");
+  const [presetTrigger, setPresetTrigger] = useState(0);
+
   if (!design) return null;
 
   const dpr: [number, number] =
@@ -871,6 +1007,33 @@ export function Realistic3D({
 
   return (
     <div id={canvasId} className="relative w-full h-full bg-[#eef4f8]">
+      {/* Camera View Presets */}
+      <div className="absolute top-3 left-3 z-20 flex items-center gap-1 rounded-xl border border-zinc-200 bg-white/95 p-1 shadow-sm">
+        {(
+          [
+            { id: "iso", label: "3D View" },
+            { id: "top", label: "Top View" },
+            { id: "front", label: "Front" },
+          ] as const
+        ).map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => {
+              setCameraPreset(item.id);
+              setPresetTrigger((n) => n + 1);
+            }}
+            className={`px-2.5 py-1 rounded-lg text-[11px] font-medium cursor-pointer transition ${
+              cameraPreset === item.id
+                ? "bg-[#14532d] text-white"
+                : "text-zinc-700 hover:bg-zinc-100"
+            }`}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+
       <LoadingProgressOverlay />
 
       <Canvas
@@ -878,8 +1041,12 @@ export function Realistic3D({
         dpr={dpr}
         frameloop="demand"
         camera={{
-          position: [extent * 0.95, Math.max(24, totalHeight * 1.1), extent * 1.1],
-          fov: 45,
+          position: [
+            siteBounds.centerX + extent * 0.62,
+            Math.max(26, totalHeight * 1.35 + extent * 0.52),
+            siteBounds.centerZ + extent * 0.78,
+          ],
+          fov: 35,
           near: 0.5,
           far: 900,
         }}
@@ -979,14 +1146,13 @@ export function Realistic3D({
 
         <SceneBridgeSync />
 
-        <OrbitControls
-          makeDefault
-          enableDamping
-          dampingFactor={0.08}
-          maxPolarAngle={Math.PI / 2 - 0.03}
-          minDistance={10}
-          maxDistance={320}
-          target={[siteBounds.centerX, Math.min(8, totalHeight * 0.35), siteBounds.centerZ]}
+        <CameraRig
+          preset={cameraPreset}
+          presetTrigger={presetTrigger}
+          centerX={siteBounds.centerX}
+          centerZ={siteBounds.centerZ}
+          extent={extent}
+          totalHeight={totalHeight}
         />
       </Canvas>
     </div>
