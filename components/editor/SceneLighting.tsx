@@ -188,24 +188,30 @@ export function SceneLighting({
   render3DMode,
   extent,
   totalHeight,
+  center = [0, 0],
 }: {
   timeOfDay: TimeOfDay;
   qualityTier: QualityTier;
   render3DMode: Render3DMode;
   extent: number;
   totalHeight: number;
+  center?: [number, number];
 }) {
+  const [cx, cz] = center;
   const preset = TIME_PRESETS[timeOfDay];
   const isWireOnly = render3DMode === "wireframe";
   const shadowSize =
     qualityTier === "high" ? 2048 : qualityTier === "medium" ? 1024 : 512;
   const dist = Math.max(45, extent * 1.45);
-  const shadowBound = Math.max(30, extent * 1.15);
+  const shadowBound = Math.max(
+    30,
+    extent * 1.15 + Math.max(Math.abs(cx), Math.abs(cz))
+  );
 
   const sunPos: [number, number, number] = [
-    preset.sunOffset[0] * dist,
+    cx + preset.sunOffset[0] * dist,
     Math.max(12, preset.sunOffset[1] * dist),
-    preset.sunOffset[2] * dist,
+    cz + preset.sunOffset[2] * dist,
   ];
 
   return (
@@ -252,9 +258,9 @@ export function SceneLighting({
       {/* Subtle warm interior fill visible in evening / golden hour & cutaway */}
       {!isWireOnly && (
         <pointLight
-          position={[0, Math.max(6, totalHeight * 0.55), 0]}
+          position={[cx, Math.max(6, totalHeight * 0.55), cz]}
           intensity={preset.interiorFillIntensity}
-          distance={extent * 1.4}
+          distance={extent * 1.6}
           decay={1.4}
           color="#ffe3b5"
         />
@@ -279,10 +285,10 @@ export function SceneLighting({
       {/* Matte neutral ground plane */}
       <mesh
         rotation={[-Math.PI / 2, 0, 0]}
-        position={[0, -0.06, 0]}
+        position={[cx, -0.06, cz]}
         receiveShadow={!isWireOnly}
       >
-        <circleGeometry args={[Math.max(180, extent * 4), 48]} />
+        <circleGeometry args={[Math.max(240, extent * 4.5), 48]} />
         <meshStandardMaterial
           color={isWireOnly ? "#fafafa" : preset.groundColor}
           roughness={0.96}
@@ -293,9 +299,9 @@ export function SceneLighting({
       {/* Soft contact shadow falloff on Medium / High (runs once to honor frameloop="demand") */}
       {!isWireOnly && qualityTier !== "low" && (
         <ContactShadows
-          position={[0, -0.03, 0]}
+          position={[cx, -0.03, cz]}
           opacity={timeOfDay === "evening" ? 0.25 : 0.38}
-          scale={Math.max(60, extent * 2)}
+          scale={Math.max(70, extent * 2.2)}
           blur={2.2}
           far={18}
           resolution={qualityTier === "high" ? 512 : 256}

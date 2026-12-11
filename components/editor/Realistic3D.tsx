@@ -806,7 +806,37 @@ export function Realistic3D({
   const plotL = Number(design?.plotLength) || 40;
   const floorH = Number(design?.floorHeight) || 10;
   const wallThickFt = Math.max(0.35, (Number(design?.wallThickness) || 5) / 12);
-  const extent = Math.max(plotW, plotL);
+
+  const siteBounds = useMemo(() => {
+    let minX = -plotW / 2;
+    let maxX = plotW / 2;
+    let minZ = -plotL / 2;
+    let maxZ = plotL / 2;
+    for (const f of data.floors) {
+      const fw = f.floorWidth ?? plotW;
+      const fl = f.floorLength ?? plotL;
+      const fox = f.offsetX ?? 0;
+      const foy = f.offsetY ?? 0;
+      minX = Math.min(minX, fox - plotW / 2);
+      maxX = Math.max(maxX, fox + fw - plotW / 2);
+      minZ = Math.min(minZ, foy - plotL / 2);
+      maxZ = Math.max(maxZ, foy + fl - plotL / 2);
+    }
+    const spanW = maxX - minX;
+    const spanL = maxZ - minZ;
+    return {
+      minX,
+      maxX,
+      minZ,
+      maxZ,
+      spanW,
+      spanL,
+      centerX: (minX + maxX) / 2,
+      centerZ: (minZ + maxZ) / 2,
+    };
+  }, [plotW, plotL, data.floors]);
+
+  const extent = Math.max(siteBounds.spanW, siteBounds.spanL);
 
   const details = { ...DEFAULT_STRUCTURE_DETAILS, ...(data.details || {}) };
   const exteriorHex = getExteriorPaintHex(details.exteriorColor);
@@ -826,9 +856,9 @@ export function Realistic3D({
       const maxY = (cutawayPct / 100) * (totalHeight + 3);
       return [new THREE.Plane(new THREE.Vector3(0, -1, 0), maxY)];
     }
-    const maxZ = -plotL / 2 + (cutawayPct / 100) * (plotL + 4);
+    const maxZ = siteBounds.minZ + (cutawayPct / 100) * (siteBounds.spanL + 4);
     return [new THREE.Plane(new THREE.Vector3(0, 0, -1), maxZ)];
-  }, [cutawayPct, cutawayAxis, totalHeight, plotL]);
+  }, [cutawayPct, cutawayAxis, totalHeight, siteBounds]);
 
   const showSolid = render3DMode !== "wireframe";
   const showEdges = render3DMode === "wireframe" || render3DMode === "both";
@@ -886,11 +916,15 @@ export function Realistic3D({
           render3DMode={render3DMode}
           extent={extent}
           totalHeight={totalHeight}
+          center={[siteBounds.centerX, siteBounds.centerZ]}
         />
 
-        {/* Plot footprint outline on ground */}
-        <mesh position={[0, -0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[plotW, plotL]} />
+        {/* Plot footprint outline on ground (expands with custom floor dimensions) */}
+        <mesh
+          position={[siteBounds.centerX, -0.02, siteBounds.centerZ]}
+          rotation={[-Math.PI / 2, 0, 0]}
+        >
+          <planeGeometry args={[siteBounds.spanW, siteBounds.spanL]} />
           <meshStandardMaterial
             color={showSolid ? "#d3d7cd" : "#ffffff"}
             roughness={0.95}
@@ -934,6 +968,7 @@ export function Realistic3D({
         <SiteContext3D
           plotW={plotW}
           plotL={plotL}
+          bounds={siteBounds}
           groundFloor={data.floors[0]}
           details={details}
           exteriorHex={exteriorHex}
@@ -950,8 +985,8 @@ export function Realistic3D({
           dampingFactor={0.08}
           maxPolarAngle={Math.PI / 2 - 0.03}
           minDistance={10}
-          maxDistance={260}
-          target={[0, Math.min(8, totalHeight * 0.35), 0]}
+          maxDistance={320}
+          target={[siteBounds.centerX, Math.min(8, totalHeight * 0.35), siteBounds.centerZ]}
         />
       </Canvas>
     </div>

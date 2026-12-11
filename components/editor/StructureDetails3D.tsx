@@ -885,9 +885,17 @@ function StylizedCar({
   );
 }
 
+export interface SiteBounds3D {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
 export function SiteContext3D({
   plotW,
   plotL,
+  bounds,
   groundFloor,
   details,
   exteriorHex,
@@ -897,6 +905,7 @@ export function SiteContext3D({
 }: {
   plotW: number;
   plotL: number;
+  bounds?: SiteBounds3D;
   groundFloor?: FloorData;
   details: StructureDetailsConfig;
   exteriorHex: string;
@@ -904,17 +913,31 @@ export function SiteContext3D({
   showEdges: boolean;
   clipPlanes: THREE.Plane[];
 }) {
+  const envMinX = bounds?.minX ?? -plotW / 2;
+  const envMaxX = bounds?.maxX ?? plotW / 2;
+  const envMinZ = bounds?.minZ ?? -plotL / 2;
+  const envMaxZ = bounds?.maxZ ?? plotL / 2;
+
   const marginSide = 4.5;
   const frontYard = 9.5;
-  const wallN = -plotL / 2 - marginSide;
-  const wallS = plotL / 2 + frontYard;
-  const wallW = -plotW / 2 - marginSide;
-  const wallE = plotW / 2 + marginSide;
+  const wallN = envMinZ - marginSide;
+  const wallS = envMaxZ + frontYard;
+  const wallW = envMinX - marginSide;
+  const wallE = envMaxX + marginSide;
   const totalSpanW = wallE - wallW;
   const totalSpanL = wallS - wallN;
+  const centerX = (wallW + wallE) / 2;
+  const centerZ = (wallN + wallS) / 2;
+  const yardCenterZ = envMaxZ + frontYard / 2;
 
   const gateWidth = Math.min(11, Math.max(7, totalSpanW * 0.28));
   const sideFrontLen = Math.max(2, (totalSpanW - gateWidth) / 2);
+  const roadWidth = totalSpanW + 24;
+  const dashHalfCount = Math.max(2, Math.floor((roadWidth / 2 - 4) / 8));
+  const dashXs = Array.from(
+    { length: dashHalfCount * 2 + 1 },
+    (_, i) => (i - dashHalfCount) * 8
+  );
 
   const garageRoom = groundFloor?.rooms.find((r) => r.type === "garage");
   const hasPlacedCar = groundFloor?.furniture.some((f) => f.type === "car");
@@ -927,7 +950,7 @@ export function SiteContext3D({
           {/* Green Front Yard grass */}
           {showSolid && (
             <mesh
-              position={[0, -0.03, plotL / 2 + frontYard / 2]}
+              position={[centerX, -0.03, yardCenterZ]}
               rotation={[-Math.PI / 2, 0, 0]}
               receiveShadow
             >
@@ -942,7 +965,7 @@ export function SiteContext3D({
 
           {/* Paved Driveway strip leading to main gate */}
           <mesh
-            position={[0, -0.015, plotL / 2 + frontYard / 2 + 0.5]}
+            position={[centerX, -0.015, yardCenterZ + 0.5]}
             rotation={[-Math.PI / 2, 0, 0]}
             receiveShadow={showSolid}
           >
@@ -956,7 +979,7 @@ export function SiteContext3D({
           </mesh>
 
           {/* Back, West, East boundary walls */}
-          <mesh position={[0, 2.75, wallN]} castShadow={showSolid} receiveShadow={showSolid}>
+          <mesh position={[centerX, 2.75, wallN]} castShadow={showSolid} receiveShadow={showSolid}>
             <boxGeometry args={[totalSpanW + 0.5, 5.5, 0.55]} />
             <meshStandardMaterial
               color={showSolid ? exteriorHex : "#ffffff"}
@@ -965,7 +988,7 @@ export function SiteContext3D({
             />
             {showEdges && <Edges color="#18181b" threshold={15} />}
           </mesh>
-          <mesh position={[wallW, 2.75, (wallN + wallS) / 2]} castShadow={showSolid} receiveShadow={showSolid}>
+          <mesh position={[wallW, 2.75, centerZ]} castShadow={showSolid} receiveShadow={showSolid}>
             <boxGeometry args={[0.55, 5.5, totalSpanL]} />
             <meshStandardMaterial
               color={showSolid ? exteriorHex : "#ffffff"}
@@ -974,7 +997,7 @@ export function SiteContext3D({
             />
             {showEdges && <Edges color="#18181b" threshold={15} />}
           </mesh>
-          <mesh position={[wallE, 2.75, (wallN + wallS) / 2]} castShadow={showSolid} receiveShadow={showSolid}>
+          <mesh position={[wallE, 2.75, centerZ]} castShadow={showSolid} receiveShadow={showSolid}>
             <boxGeometry args={[0.55, 5.5, totalSpanL]} />
             <meshStandardMaterial
               color={showSolid ? exteriorHex : "#ffffff"}
@@ -1013,7 +1036,7 @@ export function SiteContext3D({
           </mesh>
 
           {/* Gate Pillars + Sliding Steel Main Gate */}
-          {[-gateWidth / 2, gateWidth / 2].map((gx, idx) => (
+          {[centerX - gateWidth / 2, centerX + gateWidth / 2].map((gx, idx) => (
             <mesh key={`gp_${idx}`} position={[gx, 3.25, wallS]} castShadow={showSolid}>
               <boxGeometry args={[1.1, 6.5, 1.1]} />
               <meshStandardMaterial
@@ -1024,7 +1047,7 @@ export function SiteContext3D({
               {showEdges && <Edges color="#18181b" threshold={15} />}
             </mesh>
           ))}
-          <mesh position={[0, 2.6, wallS]} castShadow={showSolid}>
+          <mesh position={[centerX, 2.6, wallS]} castShadow={showSolid}>
             <boxGeometry args={[gateWidth - 0.8, 5.0, 0.22]} />
             <meshStandardMaterial
               color={showSolid ? "#334155" : "#ffffff"}
@@ -1039,10 +1062,10 @@ export function SiteContext3D({
 
       {/* Optional Front Asphalt Road Strip */}
       {details.showRoad && (
-        <group position={[0, -0.025, wallS + 7.5]}>
+        <group position={[centerX, -0.025, wallS + 7.5]}>
           {/* Sidewalk apron */}
           <mesh position={[0, 0.02, -6.2]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={showSolid}>
-            <planeGeometry args={[totalSpanW + 24, 3.0]} />
+            <planeGeometry args={[roadWidth, 3.0]} />
             <meshStandardMaterial
               color={showSolid ? "#c4c7cc" : "#ffffff"}
               roughness={0.92}
@@ -1051,7 +1074,7 @@ export function SiteContext3D({
           </mesh>
           {/* Main road asphalt */}
           <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow={showSolid}>
-            <planeGeometry args={[totalSpanW + 24, 10.5]} />
+            <planeGeometry args={[roadWidth, 10.5]} />
             <meshStandardMaterial
               color={showSolid ? "#464a52" : "#f4f4f5"}
               roughness={0.94}
@@ -1061,7 +1084,7 @@ export function SiteContext3D({
           </mesh>
           {/* Dashed center lane markings */}
           {showSolid &&
-            [-24, -16, -8, 0, 8, 16, 24].map((lx) => (
+            dashXs.map((lx) => (
               <mesh
                 key={`dash_${lx}`}
                 position={[lx, 0.02, 0]}
@@ -1100,7 +1123,7 @@ export function SiteContext3D({
           />
 
           {/* Decorative front shrubs */}
-          {[-gateWidth / 2 - 3.2, gateWidth / 2 + 3.2].map((sx, idx) => (
+          {[centerX - gateWidth / 2 - 3.2, centerX + gateWidth / 2 + 3.2].map((sx, idx) => (
             <mesh
               key={`shrub_${idx}`}
               position={[sx, 0.85, wallS - 1.4]}
