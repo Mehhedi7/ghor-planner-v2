@@ -4,6 +4,7 @@ import React, { Component, Suspense, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useThree } from "@react-three/fiber";
 import { Edges, useGLTF } from "@react-three/drei";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { FurnitureItem, FurnitureType } from "@/lib/types";
 
 const GLB_MODEL_MAP: Partial<Record<FurnitureType, string>> = {
@@ -24,6 +25,51 @@ const GLB_MODEL_MAP: Partial<Record<FurnitureType, string>> = {
   shoe_rack: "/models/shoe_rack.glb",
 };
 
+function normalizeGlbMaterial(
+  mat: THREE.Material,
+  clipPlanes: THREE.Plane[]
+): THREE.Material {
+  const cm = mat.clone();
+  cm.clippingPlanes = clipPlanes;
+  cm.clipShadows = true;
+  if (cm instanceof THREE.MeshStandardMaterial) {
+    cm.envMapIntensity = 1.05;
+    const hsl = { h: 0, s: 0, l: 0 };
+    cm.color.getHSL(hsl);
+    // Replace harsh saturated dark-red or navy blocks with natural warm taupe/wood
+    const isHarshRed = (hsl.h < 0.05 || hsl.h > 0.93) && hsl.s > 0.45 && hsl.l < 0.35;
+    const isHarshNavy = hsl.h > 0.56 && hsl.h < 0.72 && hsl.s > 0.4 && hsl.l < 0.28;
+    if (isHarshRed || isHarshNavy) {
+      cm.color.setHSL(0.09, 0.2, Math.max(0.35, hsl.l + 0.14));
+    }
+  }
+  cm.needsUpdate = true;
+  return cm;
+}
+
+function BeveledBox({
+  size,
+  radius = 0.06,
+}: {
+  size: [number, number, number];
+  radius?: number;
+}) {
+  const r = Math.min(radius, size[0] * 0.2, size[1] * 0.2, size[2] * 0.2);
+  const geom = useMemo(() => {
+    if (r <= 0.01) return null;
+    return new RoundedBoxGeometry(size[0], size[1], size[2], 2, r);
+  }, [size, r]);
+
+  useEffect(() => {
+    return () => {
+      geom?.dispose();
+    };
+  }, [geom]);
+
+  if (geom) return <primitive object={geom} attach="geometry" />;
+  return <boxGeometry args={size} />;
+}
+
 class ModelErrorBoundary extends Component<
   { fallback: React.ReactNode; children: React.ReactNode },
   { hasError: boolean }
@@ -39,6 +85,153 @@ class ModelErrorBoundary extends Component<
     if (this.state.hasError) return this.props.fallback;
     return this.props.children;
   }
+}
+
+interface NormalizedGlbPart {
+  geom: THREE.BufferGeometry;
+  mat: THREE.Material;
+  localMatrix: THREE.Matrix4;
+}
+
+/**
+ * Normalizes multi-mesh GLBs into unit space [1x1x1 centered on X/Z, base y=0]
+ * so repeated items on a floor share GPU InstancedMesh draw calls cleanly.
+ */
+function GlbInstancedParts({
+  url,
+  items,
+  plotW,
+  plotL,
+  clipPlanes,
+}: {
+  url: string;
+  items: FurnitureItem[];
+  plotW: number;
+  plotL: number;
+  clipPlanes: THREE.Plane[];
+}) {
+  const { scene } = useGLTF(url, "/draco/");
+  const invalidate = useThree((s) => s.invalidate);
+
+  const parts = useMemo(() => {
+    scene.updateMatrixWorld(true);
+    const rootBox = new THREE.Box3().setFromObject(scene);
+    const rootSize = rootBox.getSize(new THREE.Vector3());
+    const rootCenter = rootBox.getCenter(new THREE.Vector3());
+    const normScale = new THREE.Matrix4().makeScale(
+      1 / Math.max(0.05, rootSize.x),
+      1 / Math.max(0.05, rootSize.y),
+      1 / Math.max(0.05, rootSize.z)
+    );
+    const normTranslate = new THREE.Matrix4().makeTranslation(
+      -rootCenter.x,
+      -rootBox.min.y,
+      -rootCenter.z
+    );
+    const toUnit = new THREE.Matrix4().multiplyMatrices(normScale, normTranslate);
+
+    const collected: NormalizedGlbPart[] = [];
+    scene.traverse((obj) => {
+      if (obj instanceof THREE.Mesh && obj.geometry) {
+        const srcMat = Array.isArray(obj.material)
+          ? obj.material[0]
+          : obj.material;
+        if (!srcMat) return;
+        const mat = normalizeGlbMaterial(srcMat, clipPlanes);
+        const localMatrix = new THREE.Matrix4().multiplyMatrices(
+          toUnit,
+          obj.matrixWorld
+        );
+        collected.push({ geom: obj.geometry, mat, localMatrix });
+      }
+    });
+    return collected;
+  }, [scene, clipPlanes]);
+
+  useEffect(() => {
+    return () => {
+      parts.forEach((p) => p.mat.dispose());
+    };
+  }, [parts]);
+
+  return (
+    <>
+      {parts.map((part, pIdx) => (
+        <SingleGlbPartInstancedMesh
+          key={`${url}_p_${pIdx}`}
+          part={part}
+          items={items}
+          plotW={plotW}
+          plotL={plotL}
+          invalidate={invalidate}
+        />
+      ))}
+      {items[0]?.type === "dining_table" &&
+        items.map((item) => {
+          const cx = item.x + item.width / 2 - plotW / 2;
+          const cz = item.y + item.length / 2 - plotL / 2;
+          const rotY = -(item.rotation * Math.PI) / 180;
+          return (
+            <group key={`idc_${item.id}`} position={[cx, 0.06, cz]} rotation={[0, rotY, 0]}>
+              <Suspense fallback={null}>
+                <InstancedDiningChairs
+                  tableW={item.width}
+                  tableL={item.length}
+                  showSolid
+                  clipPlanes={clipPlanes}
+                />
+              </Suspense>
+            </group>
+          );
+        })}
+    </>
+  );
+}
+
+function SingleGlbPartInstancedMesh({
+  part,
+  items,
+  plotW,
+  plotL,
+  invalidate,
+}: {
+  part: NormalizedGlbPart;
+  items: FurnitureItem[];
+  plotW: number;
+  plotL: number;
+  invalidate: () => void;
+}) {
+  const ref = useRef<THREE.InstancedMesh | null>(null);
+
+  useEffect(() => {
+    const inst = ref.current;
+    if (!inst) return;
+    const dummy = new THREE.Object3D();
+    const mat4 = new THREE.Matrix4();
+    items.forEach((item, idx) => {
+      const cx = item.x + item.width / 2 - plotW / 2;
+      const cz = item.y + item.length / 2 - plotL / 2;
+      const rotY = -(item.rotation * Math.PI) / 180;
+      const h = Math.max(0.4, item.height || 2.5);
+      dummy.position.set(cx, 0.06, cz);
+      dummy.rotation.set(0, rotY, 0);
+      dummy.scale.set(item.width, h, item.length);
+      dummy.updateMatrix();
+      mat4.multiplyMatrices(dummy.matrix, part.localMatrix);
+      inst.setMatrixAt(idx, mat4);
+    });
+    inst.instanceMatrix.needsUpdate = true;
+    invalidate();
+  }, [items, part, plotW, plotL, invalidate]);
+
+  return (
+    <instancedMesh
+      ref={ref}
+      args={[part.geom, part.mat, items.length]}
+      castShadow
+      receiveShadow
+    />
+  );
 }
 
 /**
@@ -177,10 +370,7 @@ function GlbFurnitureModel({
             ? child.material
             : [child.material];
           const updated = mats.map((m) => {
-            const cm = m.clone();
-            cm.clippingPlanes = clipPlanes;
-            cm.clipShadows = true;
-            cm.needsUpdate = true;
+            const cm = normalizeGlbMaterial(m, clipPlanes);
             clonedMaterials.push(cm);
             return cm;
           });
@@ -287,20 +477,20 @@ function PrimitiveFurnitureMesh({
           </mesh>
           {/* Soft Mattress */}
           <mesh position={[0, 1.18, 0.1]} castShadow={showSolid} receiveShadow={showSolid}>
-            <boxGeometry args={[w - 0.25, 0.55, l - 0.35]} />
+            <BeveledBox size={[w - 0.25, 0.55, l - 0.35]} radius={0.08} />
             {mat("#f3efe6", 0.85)}
             {showEdges && <Edges color={edgeCol} threshold={15} />}
           </mesh>
           {/* Blanket cover */}
           <mesh position={[0, 1.46, l * 0.18]} receiveShadow={showSolid}>
-            <boxGeometry args={[w - 0.22, 0.12, l * 0.56]} />
+            <BeveledBox size={[w - 0.22, 0.12, l * 0.56]} radius={0.04} />
             {mat("#9fb39f", 0.9)}
             {showEdges && <Edges color={edgeCol} threshold={15} />}
           </mesh>
           {/* Pillows */}
           {(isDouble ? [-w * 0.23, w * 0.23] : [0]).map((px, i) => (
             <mesh key={i} position={[px, 1.56, -l * 0.32]} castShadow={showSolid}>
-              <boxGeometry args={[w * (isDouble ? 0.36 : 0.6), 0.26, 1.1]} />
+              <BeveledBox size={[w * (isDouble ? 0.36 : 0.6), 0.26, 1.1]} radius={0.07} />
               {mat("#faf8f5", 0.88)}
               {showEdges && <Edges color={edgeCol} threshold={15} />}
             </mesh>
@@ -314,20 +504,20 @@ function PrimitiveFurnitureMesh({
         <group>
           {/* Seat base */}
           <mesh position={[0, 0.72, 0.12]} castShadow={showSolid} receiveShadow={showSolid}>
-            <boxGeometry args={[w - 0.6, 1.0, l - 0.3]} />
+            <BeveledBox size={[w - 0.6, 1.0, l - 0.3]} radius={0.1} />
             {mat("#b5bdb3", 0.82)}
             {showEdges && <Edges color={edgeCol} threshold={15} />}
           </mesh>
           {/* Backrest */}
           <mesh position={[0, 1.55, -l / 2 + 0.3]} castShadow={showSolid}>
-            <boxGeometry args={[w, 2.2, 0.55]} />
+            <BeveledBox size={[w, 2.2, 0.55]} radius={0.1} />
             {mat("#a3ada0", 0.85)}
             {showEdges && <Edges color={edgeCol} threshold={15} />}
           </mesh>
           {/* Armrests */}
           {[-w / 2 + 0.25, w / 2 - 0.25].map((ax, i) => (
             <mesh key={i} position={[ax, 1.1, 0.1]} castShadow={showSolid}>
-              <boxGeometry args={[0.48, 1.5, l - 0.2]} />
+              <BeveledBox size={[0.48, 1.5, l - 0.2]} radius={0.08} />
               {mat("#96a194", 0.85)}
               {showEdges && <Edges color={edgeCol} threshold={15} />}
             </mesh>
@@ -632,6 +822,100 @@ export function FurnitureItem3D({
       ) : (
         fallback
       )}
+    </group>
+  );
+}
+
+/**
+ * Renders an entire floor's furniture using GPU InstancedMesh whenever >= 2
+ * items share the same CC0 GLB model, falling back cleanly otherwise.
+ */
+export function FloorFurnitureLayer3D({
+  items,
+  plotW,
+  plotL,
+  showSolid,
+  showEdges,
+  clipPlanes,
+}: {
+  items: FurnitureItem[];
+  plotW: number;
+  plotL: number;
+  showSolid: boolean;
+  showEdges: boolean;
+  clipPlanes: THREE.Plane[];
+}) {
+  const { instancedGroups, singleItems } = useMemo(() => {
+    const byType = new Map<FurnitureType, FurnitureItem[]>();
+    items.forEach((item) => {
+      const list = byType.get(item.type) || [];
+      list.push(item);
+      byType.set(item.type, list);
+    });
+
+    const groups: Array<{
+      type: FurnitureType;
+      url: string;
+      items: FurnitureItem[];
+    }> = [];
+    const singles: FurnitureItem[] = [];
+
+    byType.forEach((group, type) => {
+      const url = GLB_MODEL_MAP[type];
+      if (url && showSolid && group.length >= 2) {
+        groups.push({ type, url, items: group });
+      } else {
+        singles.push(...group);
+      }
+    });
+
+    return { instancedGroups: groups, singleItems: singles };
+  }, [items, showSolid]);
+
+  return (
+    <group>
+      {instancedGroups.map((grp) => {
+        const fallback = grp.items.map((item) => {
+          const cx = item.x + item.width / 2 - plotW / 2;
+          const cz = item.y + item.length / 2 - plotL / 2;
+          const rotY = -(item.rotation * Math.PI) / 180;
+          return (
+            <group key={`fb_${item.id}`} position={[cx, 0.06, cz]} rotation={[0, rotY, 0]}>
+              <PrimitiveFurnitureMesh
+                item={item}
+                showSolid={showSolid}
+                showEdges={showEdges}
+                clipPlanes={clipPlanes}
+              />
+            </group>
+          );
+        });
+        return (
+          <ModelErrorBoundary key={`inst_${grp.type}`} fallback={fallback}>
+            <Suspense fallback={fallback}>
+              <GlbInstancedParts
+                url={grp.url}
+                items={grp.items}
+                plotW={plotW}
+                plotL={plotL}
+                clipPlanes={clipPlanes}
+              />
+            </Suspense>
+          </ModelErrorBoundary>
+        );
+      })}
+
+      {singleItems.map((item) => (
+        <FurnitureItem3D
+          key={item.id}
+          item={item}
+          plotW={plotW}
+          plotL={plotL}
+          showSolid={showSolid}
+          showEdges={showEdges}
+          clipPlanes={clipPlanes}
+        />
+      ))}
     </group>
   );
 }

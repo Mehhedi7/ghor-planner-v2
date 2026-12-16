@@ -45,6 +45,7 @@ export const DEFAULT_STRUCTURE_DETAILS = {
   showBoundaryWall: false,
   showTrees: true,
   showRoad: true,
+  showElectrical: true,
 };
 
 export interface RoomTemplate {

@@ -15,7 +15,7 @@ export function DesignThumbnail({ design }: { design: DesignRecord }) {
   const offsetY = (viewH - plotL * scale) / 2;
 
   return (
-    <div className="w-full h-36 rounded-xl border border-zinc-200 bg-[#f3f3f0] flex items-center justify-center overflow-hidden">
+    <div className="w-full h-36 rounded-xl border border-black/10 dark:border-white/10 bg-[#f3f3f0] dark:bg-[#192320] flex items-center justify-center overflow-hidden shadow-inner">
       <svg viewBox={`0 0 ${viewW} ${viewH}`} className="w-full h-full">
         <rect
           x={offsetX}

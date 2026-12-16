@@ -149,25 +149,25 @@ export function PathTracerModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-4">
-      <div className="w-full max-w-4xl rounded-2xl border border-zinc-200 bg-white shadow-2xl overflow-hidden flex flex-col">
-        <div className="px-5 py-3.5 border-b border-zinc-200 flex items-center justify-between">
+    <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4">
+      <div className="glass-strong animate-glass-in w-full max-w-4xl rounded-2xl overflow-hidden flex flex-col">
+        <div className="glass-subtle px-5 py-3.5 border-b border-black/10 dark:border-white/10 flex items-center justify-between">
           <div>
-            <h2 className="text-sm font-semibold text-zinc-900">
+            <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
               Photo Render (GPU Path Tracer)
             </h2>
-            <p className="text-xs text-zinc-500">{status}</p>
+            <p className="text-xs text-zinc-600 dark:text-zinc-300">{status}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-lg hover:bg-zinc-100 inline-flex items-center justify-center text-zinc-600 cursor-pointer"
+            className="glass-subtle w-8 h-8 rounded-xl inline-flex items-center justify-center text-zinc-700 dark:text-zinc-200 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="bg-zinc-950 relative flex items-center justify-center min-h-[320px] max-h-[68vh]">
+        <div className="bg-zinc-950/95 relative flex items-center justify-center min-h-[320px] max-h-[68vh]">
           {error ? (
             <div className="p-6 text-center max-w-md space-y-2 text-white">
               <div className="text-sm font-semibold text-red-300">
@@ -183,17 +183,17 @@ export function PathTracerModal({
           )}
         </div>
 
-        <div className="px-5 py-3.5 border-t border-zinc-200 bg-zinc-50 flex flex-wrap items-center justify-between gap-3">
+        <div className="glass-subtle px-5 py-3.5 border-t border-black/10 dark:border-white/10 flex flex-wrap items-center justify-between gap-3">
           <div className="flex-1 min-w-[200px] space-y-1">
-            <div className="flex justify-between text-xs text-zinc-600">
+            <div className="flex justify-between text-xs text-zinc-700 dark:text-zinc-300">
               <span>
                 Samples: {samples} / {maxSamples}
               </span>
               <span className="font-mono font-medium">{progress}%</span>
             </div>
-            <div className="h-2 w-full rounded-full bg-zinc-200 overflow-hidden">
+            <div className="h-2 w-full rounded-full bg-zinc-300/60 dark:bg-white/15 overflow-hidden">
               <div
-                className="h-full bg-[#14532d] transition-all duration-200"
+                className="h-full btn-accent-gradient transition-all duration-200"
                 style={{ width: `${progress}%` }}
               />
             </div>
@@ -204,7 +204,7 @@ export function PathTracerModal({
               <button
                 type="button"
                 onClick={handleStop}
-                className="rounded-xl border border-red-200 bg-red-50 text-red-700 px-3.5 py-2 text-xs font-medium inline-flex items-center gap-1.5 hover:bg-red-100 cursor-pointer"
+                className="rounded-xl border border-red-300/70 bg-red-50/90 dark:bg-red-950/70 text-red-700 dark:text-red-300 px-3.5 py-2 text-xs font-medium inline-flex items-center gap-1.5 hover:bg-red-100 cursor-pointer"
               >
                 <Square className="w-3.5 h-3.5" />
                 <span>Stop</span>
@@ -214,7 +214,7 @@ export function PathTracerModal({
               type="button"
               disabled={Boolean(error) || samples === 0}
               onClick={handleDownloadPng}
-              className="rounded-xl bg-[#14532d] text-white px-4 py-2 text-xs font-medium inline-flex items-center gap-1.5 hover:bg-[#166534] disabled:opacity-40 cursor-pointer"
+              className="btn-accent-gradient rounded-xl px-4 py-2 text-xs font-medium inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
               <span>Download PNG</span>

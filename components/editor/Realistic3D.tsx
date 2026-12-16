@@ -3,8 +3,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ComponentRef } from "react";
 import * as THREE from "three";
-import { Canvas, useThree } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Edges, OrbitControls, useProgress } from "@react-three/drei";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { usePlannerStore } from "@/store/usePlannerStore";
 import { computeStairMetrics } from "@/lib/geometry";
 import { DEFAULT_STRUCTURE_DETAILS } from "@/lib/constants";
@@ -20,24 +21,27 @@ import {
 } from "@/lib/pbrMaterials";
 import {
   FloorData,
+  QualityTier,
   Room,
   Stair,
   StructureDetailsConfig,
+  TimeOfDay,
   WallOpening,
 } from "@/lib/types";
 import { SceneLighting } from "./SceneLighting";
 import { FloorStructureDetails3D, SiteContext3D } from "./StructureDetails3D";
-import { FurnitureItem3D } from "./Furniture3D";
+import { FloorFurnitureLayer3D } from "./Furniture3D";
 import {
   clearSceneSnapshot,
   registerSceneSnapshot,
 } from "@/lib/pathTraceBridge";
 
-type CameraPreset = "iso" | "top" | "front";
+type CameraPreset = "iso" | "aerial" | "front" | "top" | "interior";
 
 function CameraRig({
   preset,
   presetTrigger,
+  autoOrbit,
   centerX,
   centerZ,
   extent,
@@ -45,6 +49,7 @@ function CameraRig({
 }: {
   preset: CameraPreset;
   presetTrigger: number;
+  autoOrbit: boolean;
   centerX: number;
   centerZ: number;
   extent: number;
@@ -61,11 +66,24 @@ function CameraRig({
     if (preset === "top") {
       nextTarget = [centerX, 0, centerZ];
       nextPos = [centerX, Math.max(42, extent * 1.45), centerZ + 0.01];
+    } else if (preset === "aerial") {
+      nextPos = [
+        centerX - extent * 0.68,
+        Math.max(42, totalHeight * 1.85 + extent * 0.85),
+        centerZ + extent * 0.92,
+      ];
     } else if (preset === "front") {
       nextPos = [
         centerX,
         Math.max(12, totalHeight * 0.75 + 6),
         centerZ + Math.max(36, extent * 1.05),
+      ];
+    } else if (preset === "interior") {
+      nextTarget = [centerX, 4.2, centerZ - extent * 0.12];
+      nextPos = [
+        centerX + Math.min(8, extent * 0.14),
+        5.2,
+        centerZ + Math.max(10, extent * 0.42),
       ];
     } else {
       nextPos = [
@@ -85,18 +103,76 @@ function CameraRig({
     invalidate();
   }, [preset, presetTrigger, centerX, centerZ, extent, totalHeight, camera, invalidate]);
 
+  useFrame(() => {
+    if (autoOrbit && controlsRef.current) {
+      controlsRef.current.update();
+      invalidate();
+    }
+  });
+
+  useEffect(() => {
+    if (autoOrbit) invalidate();
+  }, [autoOrbit, invalidate]);
+
   return (
     <OrbitControls
       ref={controlsRef}
       makeDefault
       enableDamping
       dampingFactor={0.08}
+      autoRotate={autoOrbit}
+      autoRotateSpeed={0.9}
       minPolarAngle={0}
       maxPolarAngle={Math.PI / 2 - 0.03}
-      minDistance={10}
-      maxDistance={320}
+      minDistance={preset === "interior" ? 2 : 10}
+      maxDistance={340}
     />
   );
+}
+
+/**
+ * Monitors active interactive frames (ignoring idle gaps under frameloop="demand").
+ * Automatically lowers qualityTier if sustained FPS drops below 24 fps for > 3 seconds.
+ */
+function FpsAutoQualityMonitor({
+  qualityTier,
+  onDowngrade,
+}: {
+  qualityTier: QualityTier;
+  onDowngrade: (next: QualityTier) => void;
+}) {
+  const accumTimeRef = useRef(0);
+  const frameCountRef = useRef(0);
+  const cooledUntilRef = useRef(0);
+
+  useEffect(() => {
+    accumTimeRef.current = 0;
+    frameCountRef.current = 0;
+  }, [qualityTier]);
+
+  useFrame((_, delta) => {
+    if (qualityTier === "low") return;
+    // Ignore idle gaps caused by frameloop="demand"
+    if (delta <= 0 || delta > 0.25) return;
+
+    const now = performance.now();
+    if (now < cooledUntilRef.current) return;
+
+    accumTimeRef.current += delta;
+    frameCountRef.current += 1;
+
+    if (accumTimeRef.current >= 3.2 && frameCountRef.current >= 32) {
+      const avgFps = frameCountRef.current / accumTimeRef.current;
+      accumTimeRef.current = 0;
+      frameCountRef.current = 0;
+      if (avgFps < 24) {
+        cooledUntilRef.current = now + 8000;
+        onDowngrade(qualityTier === "high" ? "medium" : "low");
+      }
+    }
+  });
+
+  return null;
 }
 
 function FloorScaleGrid({
@@ -173,29 +249,69 @@ function DemandInvalidator({ deps }: { deps: unknown[] }) {
   return null;
 }
 
-function LoadingProgressOverlay() {
+function LoadingProgressOverlay({
+  uiHidden,
+  uiRightOpen,
+}: {
+  uiHidden: boolean;
+  uiRightOpen: boolean;
+}) {
   const { active, progress, item } = useProgress();
   if (!active) return null;
 
   return (
-    <div className="pointer-events-none absolute top-3 right-3 z-20 rounded-xl border border-zinc-200 bg-white/95 px-3 py-2 shadow-sm min-w-[170px]">
-      <div className="flex items-center justify-between text-[11px] font-medium text-zinc-700 mb-1">
+    <div
+      className={`glass-strong pointer-events-none absolute z-20 rounded-xl px-3 py-2 min-w-[170px] transition-all duration-200 ${
+        uiHidden
+          ? "top-14 right-3"
+          : uiRightOpen
+            ? "top-[74px] right-3 lg:right-[320px]"
+            : "top-[74px] right-3"
+      }`}
+    >
+      <div className="flex items-center justify-between text-[11px] font-medium text-zinc-800 dark:text-zinc-100 mb-1">
         <span>Loading 3D assets...</span>
         <span className="font-mono">{Math.round(progress)}%</span>
       </div>
-      <div className="h-1.5 w-full rounded-full bg-zinc-200 overflow-hidden">
+      <div className="h-1.5 w-full rounded-full bg-zinc-300/60 dark:bg-white/15 overflow-hidden">
         <div
-          className="h-full bg-[#14532d] transition-all duration-200"
+          className="h-full btn-accent-gradient transition-all duration-200"
           style={{ width: `${Math.min(100, Math.round(progress))}%` }}
         />
       </div>
       {item && (
-        <div className="text-[10px] text-zinc-400 truncate mt-1 max-w-[165px]">
+        <div className="text-[10px] text-zinc-500 dark:text-zinc-400 truncate mt-1 max-w-[165px]">
           {item.split("/").pop()}
         </div>
       )}
     </div>
   );
+}
+
+function BeveledBoxGeometry({
+  size,
+  bevel,
+}: {
+  size: [number, number, number];
+  bevel: boolean;
+}) {
+  const r = Math.min(0.032, size[0] * 0.16, size[1] * 0.16, size[2] * 0.16);
+  const useBevel = bevel && r > 0.008;
+  const rounded = useMemo(() => {
+    if (!useBevel) return null;
+    return new RoundedBoxGeometry(size[0], size[1], size[2], 2, r);
+  }, [useBevel, size, r]);
+
+  useEffect(() => {
+    return () => {
+      rounded?.dispose();
+    };
+  }, [rounded]);
+
+  if (rounded) {
+    return <primitive object={rounded} attach="geometry" />;
+  }
+  return <boxGeometry args={size} />;
 }
 
 function PbrBoxMesh({
@@ -204,9 +320,12 @@ function PbrBoxMesh({
   color,
   roughness,
   metalness = 0,
+  envMapIntensity = 1,
   textureGroup,
   repeatU,
   repeatV,
+  offsetSeed,
+  bevel = false,
   castShadow = false,
   receiveShadow = false,
   showSolid,
@@ -219,9 +338,12 @@ function PbrBoxMesh({
   color: string;
   roughness: number;
   metalness?: number;
+  envMapIntensity?: number;
   textureGroup?: LoadedTextureGroup;
   repeatU: number;
   repeatV: number;
+  offsetSeed?: string;
+  bevel?: boolean;
   castShadow?: boolean;
   receiveShadow?: boolean;
   showSolid: boolean;
@@ -232,7 +354,8 @@ function PbrBoxMesh({
   const maps = useScaledPbrMaps(
     showSolid ? textureGroup : undefined,
     repeatU,
-    repeatV
+    repeatV,
+    offsetSeed
   );
 
   return (
@@ -241,7 +364,7 @@ function PbrBoxMesh({
       castShadow={showSolid && castShadow}
       receiveShadow={showSolid && receiveShadow}
     >
-      <boxGeometry args={size} />
+      <BeveledBoxGeometry size={size} bevel={bevel && showSolid} />
       <meshStandardMaterial
         color={showSolid ? color : "#ffffff"}
         map={showSolid ? maps.diff : null}
@@ -249,6 +372,7 @@ function PbrBoxMesh({
         normalMap={showSolid ? maps.normal : null}
         roughness={roughness}
         metalness={metalness}
+        envMapIntensity={envMapIntensity}
         polygonOffset={showEdges}
         polygonOffsetFactor={1}
         clippingPlanes={clipPlanes}
@@ -267,7 +391,17 @@ interface WallPiece {
   repeatV: number;
   isExterior: boolean;
   horiz: boolean;
-  kind: "wall" | "door_panel" | "window_glass" | "window_frame";
+  kind:
+    | "wall"
+    | "plinth"
+    | "weathering"
+    | "skirting"
+    | "door_panel"
+    | "door_frame"
+    | "door_pvc_detail"
+    | "window_glass"
+    | "window_frame"
+    | "window_sill";
   isPvc?: boolean;
 }
 
@@ -278,7 +412,8 @@ function buildRoomWallPieces(
   floorH: number,
   wallThickFt: number,
   plotW: number,
-  plotL: number
+  plotL: number,
+  isGroundFloor: boolean
 ): WallPiece[] {
   const pieces: WallPiece[] = [];
   const halfT = wallThickFt / 2;
@@ -356,6 +491,50 @@ function buildRoomWallPieces(
         horiz: w.horiz,
         kind: "wall",
       });
+
+      if (yBottom <= 0.05 && segLen > 0.25) {
+        if (isExt && isGroundFloor) {
+          pieces.push({
+            key: `${room.id}_${w.dir}_${suffix}_plinth`,
+            pos: w.horiz ? [midAlong, 0.45, w.fixedCoord] : [w.fixedCoord, 0.45, midAlong],
+            size: w.horiz
+              ? [segLen, 0.9, wallThickFt + 0.08]
+              : [wallThickFt + 0.08, 0.9, segLen],
+            repeatU: segLen / 4,
+            repeatV: 0.4,
+            isExterior: true,
+            horiz: w.horiz,
+            kind: "plinth",
+          });
+          if (segH > 1.8) {
+            pieces.push({
+              key: `${room.id}_${w.dir}_${suffix}_wth`,
+              pos: w.horiz ? [midAlong, 1.35, w.fixedCoord] : [w.fixedCoord, 1.35, midAlong],
+              size: w.horiz
+                ? [segLen, 0.9, wallThickFt + 0.025]
+                : [wallThickFt + 0.025, 0.9, segLen],
+              repeatU: segLen / 4,
+              repeatV: 0.4,
+              isExterior: true,
+              horiz: w.horiz,
+              kind: "weathering",
+            });
+          }
+        } else {
+          pieces.push({
+            key: `${room.id}_${w.dir}_${suffix}_skirt`,
+            pos: w.horiz ? [midAlong, 0.14, w.fixedCoord] : [w.fixedCoord, 0.14, midAlong],
+            size: w.horiz
+              ? [segLen, 0.28, wallThickFt + 0.05]
+              : [wallThickFt + 0.05, 0.28, segLen],
+            repeatU: 1,
+            repeatV: 1,
+            isExterior: false,
+            horiz: w.horiz,
+            kind: "skirting",
+          });
+        }
+      }
     };
 
     if (room.type === "veranda" && isExt) {
@@ -394,14 +573,15 @@ function buildRoomWallPieces(
         const midAlong = w.startCoord + s + opLen / 2;
         const midY = sill + opH / 2;
         if (op.type === "door") {
+          const frameDepth = wallThickFt + 0.08;
           pieces.push({
             key: `${room.id}_${w.dir}_door_${op.id}`,
             pos: w.horiz
               ? [midAlong, midY, w.fixedCoord]
               : [w.fixedCoord, midY, midAlong],
             size: w.horiz
-              ? [opLen - 0.14, opH - 0.08, 0.16]
-              : [0.16, opH - 0.08, opLen - 0.14],
+              ? [Math.max(0.3, opLen - 0.22), Math.max(1, opH - 0.12), 0.16]
+              : [0.16, Math.max(1, opH - 0.12), Math.max(0.3, opLen - 0.22)],
             repeatU: 1,
             repeatV: 1.5,
             isExterior: isExt,
@@ -409,8 +589,68 @@ function buildRoomWallPieces(
             kind: "door_panel",
             isPvc: isBathroom,
           });
+          // Door jambs + header frame with real depth
+          pieces.push(
+            {
+              key: `${room.id}_${w.dir}_df_l_${op.id}`,
+              pos: w.horiz
+                ? [w.startCoord + s + 0.06, midY, w.fixedCoord]
+                : [w.fixedCoord, midY, w.startCoord + s + 0.06],
+              size: w.horiz ? [0.12, opH, frameDepth] : [frameDepth, opH, 0.12],
+              repeatU: 1,
+              repeatV: 1,
+              isExterior: isExt,
+              horiz: w.horiz,
+              kind: "door_frame",
+              isPvc: isBathroom,
+            },
+            {
+              key: `${room.id}_${w.dir}_df_r_${op.id}`,
+              pos: w.horiz
+                ? [w.startCoord + e - 0.06, midY, w.fixedCoord]
+                : [w.fixedCoord, midY, w.startCoord + e - 0.06],
+              size: w.horiz ? [0.12, opH, frameDepth] : [frameDepth, opH, 0.12],
+              repeatU: 1,
+              repeatV: 1,
+              isExterior: isExt,
+              horiz: w.horiz,
+              kind: "door_frame",
+              isPvc: isBathroom,
+            },
+            {
+              key: `${room.id}_${w.dir}_df_t_${op.id}`,
+              pos: w.horiz
+                ? [midAlong, sill + opH - 0.06, w.fixedCoord]
+                : [w.fixedCoord, sill + opH - 0.06, midAlong],
+              size: w.horiz ? [opLen, 0.12, frameDepth] : [frameDepth, 0.12, opLen],
+              repeatU: 1,
+              repeatV: 1,
+              isExterior: isExt,
+              horiz: w.horiz,
+              kind: "door_frame",
+              isPvc: isBathroom,
+            }
+          );
+          if (isBathroom) {
+            // PVC horizontal louver vent slats near bottom
+            pieces.push({
+              key: `${room.id}_${w.dir}_dpvc_${op.id}`,
+              pos: w.horiz
+                ? [midAlong, 1.35, w.fixedCoord]
+                : [w.fixedCoord, 1.35, midAlong],
+              size: w.horiz
+                ? [Math.max(0.25, opLen - 0.55), 0.75, 0.2]
+                : [0.2, 0.75, Math.max(0.25, opLen - 0.55)],
+              repeatU: 1,
+              repeatV: 1,
+              isExterior: isExt,
+              horiz: w.horiz,
+              kind: "door_pvc_detail",
+              isPvc: true,
+            });
+          }
         } else {
-          // Aluminum frame (outer + center sliding mullion)
+          // Aluminum window frames (top/bottom/left/right + center sliding mullion + protruding stone sill)
           pieces.push({
             key: `${room.id}_${w.dir}_win_glass_${op.id}`,
             pos: w.horiz
@@ -425,15 +665,30 @@ function buildRoomWallPieces(
             horiz: w.horiz,
             kind: "window_glass",
           });
-          // Sill frame
+          // Protruding precast window sill
+          pieces.push({
+            key: `${room.id}_${w.dir}_win_sill_${op.id}`,
+            pos: w.horiz
+              ? [midAlong, sill - 0.04, w.fixedCoord]
+              : [w.fixedCoord, sill - 0.04, midAlong],
+            size: w.horiz
+              ? [opLen + 0.3, 0.14, wallThickFt + 0.36]
+              : [wallThickFt + 0.36, 0.14, opLen + 0.3],
+            repeatU: 1,
+            repeatV: 1,
+            isExterior: isExt,
+            horiz: w.horiz,
+            kind: "window_sill",
+          });
+          // Bottom sill frame
           pieces.push({
             key: `${room.id}_${w.dir}_win_bot_${op.id}`,
             pos: w.horiz
               ? [midAlong, sill + 0.06, w.fixedCoord]
               : [w.fixedCoord, sill + 0.06, midAlong],
             size: w.horiz
-              ? [opLen, 0.12, wallThickFt * 0.72]
-              : [wallThickFt * 0.72, 0.12, opLen],
+              ? [opLen, 0.12, wallThickFt * 0.78]
+              : [wallThickFt * 0.78, 0.12, opLen],
             repeatU: 1,
             repeatV: 1,
             isExterior: isExt,
@@ -447,14 +702,45 @@ function buildRoomWallPieces(
               ? [midAlong, sill + opH - 0.06, w.fixedCoord]
               : [w.fixedCoord, sill + opH - 0.06, midAlong],
             size: w.horiz
-              ? [opLen, 0.12, wallThickFt * 0.72]
-              : [wallThickFt * 0.72, 0.12, opLen],
+              ? [opLen, 0.12, wallThickFt * 0.78]
+              : [wallThickFt * 0.78, 0.12, opLen],
             repeatU: 1,
             repeatV: 1,
             isExterior: isExt,
             horiz: w.horiz,
             kind: "window_frame",
           });
+          // Left & right side window frames with depth
+          pieces.push(
+            {
+              key: `${room.id}_${w.dir}_win_l_${op.id}`,
+              pos: w.horiz
+                ? [w.startCoord + s + 0.06, midY, w.fixedCoord]
+                : [w.fixedCoord, midY, w.startCoord + s + 0.06],
+              size: w.horiz
+                ? [0.11, opH, wallThickFt * 0.78]
+                : [wallThickFt * 0.78, opH, 0.11],
+              repeatU: 1,
+              repeatV: 1,
+              isExterior: isExt,
+              horiz: w.horiz,
+              kind: "window_frame",
+            },
+            {
+              key: `${room.id}_${w.dir}_win_r_${op.id}`,
+              pos: w.horiz
+                ? [w.startCoord + e - 0.06, midY, w.fixedCoord]
+                : [w.fixedCoord, midY, w.startCoord + e - 0.06],
+              size: w.horiz
+                ? [0.11, opH, wallThickFt * 0.78]
+                : [wallThickFt * 0.78, opH, 0.11],
+              repeatU: 1,
+              repeatV: 1,
+              isExterior: isExt,
+              horiz: w.horiz,
+              kind: "window_frame",
+            }
+          );
           // Center vertical sliding mullion
           pieces.push({
             key: `${room.id}_${w.dir}_win_mid_${op.id}`,
@@ -626,7 +912,8 @@ function FloorGroup3D({
   isTopFloor,
   showSolid,
   showEdges,
-  isHighQuality,
+  qualityTier,
+  timeOfDay,
   exteriorHex,
   details,
   futureFoundation,
@@ -643,13 +930,16 @@ function FloorGroup3D({
   isTopFloor: boolean;
   showSolid: boolean;
   showEdges: boolean;
-  isHighQuality: boolean;
+  qualityTier: QualityTier;
+  timeOfDay: TimeOfDay;
   exteriorHex: string;
   details: StructureDetailsConfig;
   futureFoundation: boolean;
   textures: PbrTextureCatalog;
   clipPlanes: THREE.Plane[];
 }) {
+  const isHighQuality = qualityTier === "high";
+  const isNight = timeOfDay === "night";
   const fW = floor.floorWidth ?? plotW;
   const fL = floor.floorLength ?? plotL;
   const fOx = floor.offsetX ?? 0;
@@ -665,11 +955,14 @@ function FloorGroup3D({
           floorH,
           wallThickFt,
           plotW,
-          plotL
+          plotL,
+          floor.floorIndex === 0
         )
       ),
-    [floor.rooms, floor.openings, floorH, wallThickFt, plotW, plotL]
+    [floor.rooms, floor.openings, floor.floorIndex, floorH, wallThickFt, plotW, plotL]
   );
+
+  const allowBevel = qualityTier !== "low" && showSolid;
 
   return (
     <group position={[0, elevY, 0]}>
@@ -678,9 +971,10 @@ function FloorGroup3D({
         position={[fOx + fW / 2 - plotW / 2, -0.15, fOy + fL / 2 - plotL / 2]}
         size={[fW, 0.3, fL]}
         color="#eceae3"
-        roughness={0.88}
+        roughness={0.86}
         repeatU={1}
         repeatV={1}
+        bevel={allowBevel}
         castShadow
         receiveShadow
         showSolid={showSolid}
@@ -719,10 +1013,13 @@ function FloorGroup3D({
             ]}
             color={cfg.tint}
             roughness={cfg.roughness}
-            metalness={cfg.surface === "porcelain_tile" ? 0.04 : 0.01}
+            metalness={cfg.surface === "porcelain_tile" ? 0.05 : 0.01}
+            envMapIntensity={cfg.envMapIntensity}
             textureGroup={textures[cfg.surface]}
             repeatU={r.width / tileFt}
             repeatV={r.length / tileFt}
+            offsetSeed={r.id}
+            bevel={allowBevel}
             receiveShadow
             showSolid={showSolid}
             showEdges={showEdges}
@@ -732,7 +1029,7 @@ function FloorGroup3D({
         );
       })}
 
-      {/* Walls, doors (wood or PVC + handle), aluminum windows */}
+      {/* Walls, doors (wood or PVC + frame + handle), aluminum windows + sills + glass */}
       {wallPieces.map((wp) => {
         if (wp.kind === "window_glass") {
           return (
@@ -741,22 +1038,24 @@ function FloorGroup3D({
               {showSolid ? (
                 isHighQuality ? (
                   <meshPhysicalMaterial
-                    color="#bfe3f7"
-                    transmission={0.68}
-                    opacity={0.78}
+                    color="#a2d7d9"
+                    transmission={0.65}
+                    opacity={0.76}
                     transparent
-                    roughness={0.1}
-                    ior={1.48}
+                    roughness={0.08}
+                    ior={1.5}
                     thickness={0.12}
+                    envMapIntensity={1.45}
                     clippingPlanes={clipPlanes}
                   />
                 ) : (
                   <meshStandardMaterial
-                    color="#9fd3f0"
+                    color="#9ad0d4"
                     transparent
                     opacity={0.44}
-                    roughness={0.14}
-                    metalness={0.12}
+                    roughness={0.1}
+                    metalness={0.14}
+                    envMapIntensity={1.35}
                     clippingPlanes={clipPlanes}
                   />
                 )
@@ -773,12 +1072,108 @@ function FloorGroup3D({
             <mesh key={wp.key} position={wp.pos} castShadow={showSolid}>
               <boxGeometry args={wp.size} />
               <meshStandardMaterial
-                color={showSolid ? "#4e5b68" : "#ffffff"}
+                color={showSolid ? "#2c333c" : "#ffffff"}
                 roughness={0.32}
-                metalness={0.72}
+                metalness={0.74}
+                envMapIntensity={1.1}
                 clippingPlanes={clipPlanes}
               />
               {showEdges && <Edges color="#18181b" threshold={15} />}
+            </mesh>
+          );
+        }
+
+        if (wp.kind === "window_sill") {
+          return (
+            <mesh key={wp.key} position={wp.pos} castShadow={showSolid} receiveShadow={showSolid}>
+              <BeveledBoxGeometry size={wp.size} bevel={allowBevel} />
+              <meshStandardMaterial
+                color={showSolid ? "#dad5ca" : "#ffffff"}
+                roughness={0.82}
+                clippingPlanes={clipPlanes}
+              />
+              {showEdges && <Edges color="#18181b" threshold={15} />}
+            </mesh>
+          );
+        }
+
+        if (wp.kind === "door_frame") {
+          return (
+            <mesh key={wp.key} position={wp.pos} castShadow={showSolid}>
+              <boxGeometry args={wp.size} />
+              <meshStandardMaterial
+                color={showSolid ? (wp.isPvc ? "#dce4ec" : "#6c4627") : "#ffffff"}
+                roughness={wp.isPvc ? 0.35 : 0.6}
+                clippingPlanes={clipPlanes}
+              />
+              {showEdges && <Edges color="#18181b" threshold={15} />}
+            </mesh>
+          );
+        }
+
+        if (wp.kind === "door_pvc_detail") {
+          return (
+            <mesh key={wp.key} position={wp.pos}>
+              <boxGeometry args={wp.size} />
+              <meshStandardMaterial
+                color={showSolid ? "#cbd5e1" : "#ffffff"}
+                roughness={0.42}
+                clippingPlanes={clipPlanes}
+              />
+            </mesh>
+          );
+        }
+
+        if (wp.kind === "plinth") {
+          return (
+            <PbrBoxMesh
+              key={wp.key}
+              position={wp.pos}
+              size={wp.size}
+              color="#63676d"
+              roughness={0.92}
+              textureGroup={textures.concrete}
+              repeatU={wp.repeatU}
+              repeatV={wp.repeatV}
+              offsetSeed={wp.key}
+              bevel={allowBevel}
+              castShadow
+              receiveShadow
+              showSolid={showSolid}
+              showEdges={showEdges}
+              clipPlanes={clipPlanes}
+            />
+          );
+        }
+
+        if (wp.kind === "weathering") {
+          if (!showSolid) return null;
+          return (
+            <mesh key={wp.key} position={wp.pos} receiveShadow>
+              <boxGeometry args={wp.size} />
+              <meshStandardMaterial
+                color="#b8b3a6"
+                roughness={0.94}
+                transparent
+                opacity={0.28}
+                polygonOffset
+                polygonOffsetFactor={-1}
+                clippingPlanes={clipPlanes}
+              />
+            </mesh>
+          );
+        }
+
+        if (wp.kind === "skirting") {
+          if (!showSolid) return null;
+          return (
+            <mesh key={wp.key} position={wp.pos} receiveShadow>
+              <boxGeometry args={wp.size} />
+              <meshStandardMaterial
+                color="#dcd8ce"
+                roughness={0.7}
+                clippingPlanes={clipPlanes}
+              />
             </mesh>
           );
         }
@@ -789,11 +1184,13 @@ function FloorGroup3D({
               <PbrBoxMesh
                 position={wp.pos}
                 size={wp.size}
-                color={wp.isPvc ? "#e2ebf0" : "#9c6d44"}
-                roughness={wp.isPvc ? 0.38 : 0.62}
+                color={wp.isPvc ? "#e6eef3" : "#9c6d44"}
+                roughness={wp.isPvc ? 0.34 : 0.58}
                 textureGroup={wp.isPvc ? undefined : textures.wood_door}
                 repeatU={wp.repeatU}
                 repeatV={wp.repeatV}
+                offsetSeed={wp.key}
+                bevel={allowBevel}
                 castShadow
                 showSolid={showSolid}
                 showEdges={showEdges}
@@ -814,7 +1211,7 @@ function FloorGroup3D({
                   <meshStandardMaterial
                     color="#d4d4d8"
                     metalness={0.85}
-                    roughness={0.25}
+                    roughness={0.22}
                     clippingPlanes={clipPlanes}
                   />
                 </mesh>
@@ -823,17 +1220,19 @@ function FloorGroup3D({
           );
         }
 
-        // Exterior plaster paint vs Smooth interior white plaster
+        // Exterior painted plaster (with roughness variation) vs Smooth interior white plaster
         return (
           <PbrBoxMesh
             key={wp.key}
             position={wp.pos}
             size={wp.size}
             color={wp.isExterior ? exteriorHex : "#f8f7f3"}
-            roughness={wp.isExterior ? 0.88 : 0.78}
-            textureGroup={textures.plaster}
+            roughness={wp.isExterior ? 0.88 : 0.76}
+            textureGroup={wp.isExterior ? textures.plaster : undefined}
             repeatU={wp.repeatU}
             repeatV={wp.repeatV}
+            offsetSeed={wp.key}
+            bevel={allowBevel}
             castShadow
             receiveShadow
             showSolid={showSolid}
@@ -858,18 +1257,15 @@ function FloorGroup3D({
         />
       ))}
 
-      {/* Furniture */}
-      {floor.furniture.map((f) => (
-        <FurnitureItem3D
-          key={f.id}
-          item={f}
-          plotW={plotW}
-          plotL={plotL}
-          showSolid={showSolid}
-          showEdges={showEdges}
-          clipPlanes={clipPlanes}
-        />
-      ))}
+      {/* Furniture (automatically instanced across repeated GLB types) */}
+      <FloorFurnitureLayer3D
+        items={floor.furniture}
+        plotW={plotW}
+        plotL={plotL}
+        showSolid={showSolid}
+        showEdges={showEdges}
+        clipPlanes={clipPlanes}
+      />
 
       {/* Raw RCC Roof slab + darker parapet cap trim */}
       {showRoof && isTopFloor && (
@@ -886,6 +1282,7 @@ function FloorGroup3D({
             textureGroup={textures.concrete}
             repeatU={(fW + 0.8) / PBR_SURFACES.concrete.tileSizeFt}
             repeatV={(fL + 0.8) / PBR_SURFACES.concrete.tileSizeFt}
+            bevel={allowBevel}
             castShadow
             receiveShadow
             showSolid={showSolid}
@@ -894,6 +1291,41 @@ function FloorGroup3D({
           />
         </group>
       )}
+
+      {/* Warm ceiling lights + architectural night point lights (Medium/High Night mode) */}
+      {showSolid &&
+        isNight &&
+        qualityTier !== "low" &&
+        floor.rooms
+          .filter((r) => r.width * r.length >= 25)
+          .slice(0, 6)
+          .map((r) => (
+            <group
+              key={`nlight_${r.id}`}
+              position={[
+                r.x + r.width / 2 - plotW / 2,
+                floorH - 0.55,
+                r.y + r.length / 2 - plotL / 2,
+              ]}
+            >
+              <mesh>
+                <cylinderGeometry args={[0.35, 0.35, 0.14, 12]} />
+                <meshStandardMaterial
+                  color="#fff7e2"
+                  emissive="#ffcf7d"
+                  emissiveIntensity={2.1}
+                  clippingPlanes={clipPlanes}
+                />
+              </mesh>
+              <pointLight
+                position={[0, -0.45, 0]}
+                intensity={1.35}
+                distance={Math.max(16, Math.max(r.width, r.length) * 1.45)}
+                decay={2}
+                color="#ffd696"
+              />
+            </group>
+          ))}
 
       {/* Bangladeshi structural & architectural details */}
       <FloorStructureDetails3D
@@ -930,8 +1362,12 @@ export function Realistic3D({
     explodedGapFt,
     timeOfDay,
     qualityTier,
+    setQualityTier,
     cutawayPct,
     cutawayAxis,
+    uiLeftOpen,
+    uiRightOpen,
+    uiHidden,
   } = usePlannerStore();
 
   const plotW = Number(design?.plotWidth) || 30;
@@ -998,6 +1434,23 @@ export function Realistic3D({
 
   const [cameraPreset, setCameraPreset] = useState<CameraPreset>("iso");
   const [presetTrigger, setPresetTrigger] = useState(0);
+  const [autoOrbit, setAutoOrbit] = useState(false);
+  const [fpsNotice, setFpsNotice] = useState<string | null>(null);
+  const fpsNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (fpsNoticeTimerRef.current) clearTimeout(fpsNoticeTimerRef.current);
+    };
+  }, []);
+
+  function handleAutoQualityDowngrade(next: QualityTier) {
+    setQualityTier(next);
+    const msg = `Lowered quality to ${next.toUpperCase()} for smoother FPS`;
+    setFpsNotice(msg);
+    if (fpsNoticeTimerRef.current) clearTimeout(fpsNoticeTimerRef.current);
+    fpsNoticeTimerRef.current = setTimeout(() => setFpsNotice(null), 4000);
+  }
 
   if (!design) return null;
 
@@ -1005,14 +1458,24 @@ export function Realistic3D({
     qualityTier === "low" ? [1, 1.25] : qualityTier === "medium" ? [1, 1.75] : [1, 2];
 
   return (
-    <div id={canvasId} className="relative w-full h-full bg-[#eef4f8]">
-      {/* Camera View Presets */}
-      <div className="absolute top-3 left-3 z-20 flex items-center gap-1 rounded-xl border border-zinc-200 bg-white/95 p-1 shadow-sm">
+    <div id={canvasId} className="relative w-full h-full bg-[#eef4f8] dark:bg-[#0d1412]">
+      {/* Camera View Presets + Presentation Orbit */}
+      <div
+        className={`glass absolute z-20 flex flex-wrap items-center gap-1 rounded-xl p-1 transition-all duration-200 max-w-[calc(100vw-24px)] ${
+          uiHidden
+            ? "top-3 left-3"
+            : uiLeftOpen
+              ? "top-[74px] left-3 lg:left-[284px]"
+              : "top-[74px] left-3 lg:left-24"
+        }`}
+      >
         {(
           [
             { id: "iso", label: "3D View" },
-            { id: "top", label: "Top View" },
+            { id: "aerial", label: "Aerial" },
             { id: "front", label: "Front" },
+            { id: "top", label: "Top" },
+            { id: "interior", label: "Walkthrough" },
           ] as const
         ).map((item) => (
           <button
@@ -1022,18 +1485,37 @@ export function Realistic3D({
               setCameraPreset(item.id);
               setPresetTrigger((n) => n + 1);
             }}
-            className={`px-2.5 py-1 rounded-lg text-[11px] font-medium cursor-pointer transition ${
+            className={`px-2 py-1 rounded-lg text-[11px] font-medium cursor-pointer transition ${
               cameraPreset === item.id
-                ? "bg-[#14532d] text-white"
-                : "text-zinc-700 hover:bg-zinc-100"
+                ? "btn-accent-gradient"
+                : "text-zinc-800 dark:text-zinc-200 hover:bg-black/5 dark:hover:bg-white/10"
             }`}
           >
             {item.label}
           </button>
         ))}
+        <span className="h-4 w-px bg-black/10 dark:bg-white/15 mx-0.5" />
+        <button
+          type="button"
+          onClick={() => setAutoOrbit((v) => !v)}
+          title="Toggle smooth Presentation auto-orbit"
+          className={`px-2.5 py-1 rounded-lg text-[11px] font-medium cursor-pointer transition ${
+            autoOrbit
+              ? "btn-accent-gradient"
+              : "text-zinc-800 dark:text-zinc-200 hover:bg-black/5 dark:hover:bg-white/10"
+          }`}
+        >
+          {autoOrbit ? "Presenting..." : "Presentation"}
+        </button>
       </div>
 
-      <LoadingProgressOverlay />
+      {fpsNotice && (
+        <div className="glass-strong animate-glass-in fixed bottom-[76px] left-1/2 -translate-x-1/2 z-30 rounded-xl px-3.5 py-2 text-[11px] font-medium text-zinc-900 dark:text-zinc-100">
+          {fpsNotice}
+        </div>
+      )}
+
+      <LoadingProgressOverlay uiHidden={uiHidden} uiRightOpen={uiRightOpen} />
 
       <Canvas
         shadows
@@ -1105,7 +1587,8 @@ export function Realistic3D({
                 isTopFloor={isTop}
                 showSolid={showSolid}
                 showEdges={showEdges}
-                isHighQuality={qualityTier === "high"}
+                qualityTier={qualityTier}
+                timeOfDay={timeOfDay}
                 exteriorHex={exteriorHex}
                 details={details}
                 futureFoundation={Boolean(design.futureFoundation)}
@@ -1133,10 +1616,16 @@ export function Realistic3D({
         <CameraRig
           preset={cameraPreset}
           presetTrigger={presetTrigger}
+          autoOrbit={autoOrbit}
           centerX={siteBounds.centerX}
           centerZ={siteBounds.centerZ}
           extent={extent}
           totalHeight={totalHeight}
+        />
+
+        <FpsAutoQualityMonitor
+          qualityTier={qualityTier}
+          onDowngrade={handleAutoQualityDowngrade}
         />
       </Canvas>
     </div>

@@ -1,42 +1,44 @@
 import Link from "next/link";
+import { ThemeControls } from "@/components/ThemeControls";
 
 export default function HomePage() {
   return (
-    <div className="min-h-screen bg-white arch-grid-bg flex flex-col">
-      <header className="h-16 border-b border-zinc-200 bg-white/90 backdrop-blur-xs px-4 sm:px-8 flex items-center justify-between">
-        <div className="flex items-center gap-2.5">
-          <span className="w-8 h-8 rounded-lg border border-zinc-900 flex items-center justify-center bg-white">
+    <div className="min-h-screen bg-glass-mesh flex flex-col">
+      <header className="glass-strong mx-3 sm:mx-8 mt-3 h-15 rounded-2xl px-4 sm:px-6 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span className="glass-subtle w-8 h-8 rounded-xl flex items-center justify-center shrink-0">
             <svg
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
               strokeWidth={1.75}
-              className="w-4 h-4 text-zinc-900"
+              className="w-4 h-4 text-zinc-900 dark:text-zinc-100"
             >
               <path d="M3 10.5L12 3l9 7.5V21H3V10.5z" />
               <path d="M9 21v-6h6v6" />
             </svg>
           </span>
-          <span className="font-semibold text-zinc-900 tracking-tight">
+          <span className="font-semibold text-zinc-900 dark:text-zinc-100 tracking-tight truncate">
             Ghor Planner{" "}
-            <span className="text-xs font-semibold text-[#14532d] bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-md">
+            <span className="text-xs font-semibold text-[#14532d] dark:text-emerald-300 bg-emerald-500/15 border border-emerald-500/30 px-1.5 py-0.5 rounded-md">
               V2
             </span>{" "}
-            <span className="text-zinc-500 font-normal hidden sm:inline">
+            <span className="text-zinc-600 dark:text-zinc-300 font-normal hidden sm:inline">
               ঘর প্ল্যানার
             </span>
           </span>
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2 shrink-0">
+          <ThemeControls compact />
           <Link
             href="/login"
-            className="rounded-xl border border-zinc-300 hover:bg-zinc-50 px-3.5 py-2 text-sm font-medium text-zinc-800 transition-colors"
+            className="glass-subtle rounded-xl hover:brightness-95 px-3.5 py-2 text-sm font-medium text-zinc-800 dark:text-zinc-100 transition"
           >
             Log in
           </Link>
           <Link
             href="/dashboard"
-            className="rounded-xl bg-[#14532d] hover:bg-[#166534] px-4 py-2 text-sm font-medium text-white transition-colors"
+            className="btn-accent-gradient rounded-xl px-4 py-2 text-sm font-medium"
           >
             Open App
           </Link>
@@ -44,14 +46,14 @@ export default function HomePage() {
       </header>
 
       <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-8 py-12 sm:py-20 flex flex-col lg:flex-row items-center gap-10">
-        <div className="flex-1 space-y-6 text-center lg:text-left">
-          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1 text-xs font-medium text-[#14532d]">
+        <div className="flex-1 space-y-6 text-center lg:text-left animate-glass-in">
+          <div className="glass-subtle inline-flex items-center gap-2 rounded-full border border-emerald-500/30 px-3 py-1 text-xs font-medium text-[#14532d] dark:text-emerald-300">
             100% Free • Realistic PBR 3D • Bangladeshi Architecture
           </div>
-          <h1 className="text-3xl sm:text-5xl font-semibold tracking-tight text-zinc-900 leading-tight">
+          <h1 className="text-3xl sm:text-5xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100 leading-tight">
             Design your Bangladeshi home in 2D and realistic sunlight 3D.
           </h1>
-          <p className="text-base sm:text-lg text-zinc-600 max-w-xl mx-auto lg:mx-0">
+          <p className="text-base sm:text-lg text-zinc-600 dark:text-zinc-300 max-w-xl mx-auto lg:mx-0">
             Convert Katha, Decimal, and Feet automatically. Plan every floor with
             readymade room objects, RCC columns, chajjas, veranda railings,
             window grills, time-of-day sunlight, and cutaway views.
@@ -59,20 +61,20 @@ export default function HomePage() {
           <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3 pt-2">
             <Link
               href="/dashboard"
-              className="w-full sm:w-auto min-h-11 inline-flex items-center justify-center rounded-xl bg-[#14532d] hover:bg-[#166534] px-6 py-3 text-sm font-medium text-white transition-colors"
+              className="btn-accent-gradient w-full sm:w-auto min-h-11 inline-flex items-center justify-center rounded-xl px-6 py-3 text-sm font-medium"
             >
               Start Planning Free
             </Link>
             <Link
               href="/login"
-              className="w-full sm:w-auto min-h-11 inline-flex items-center justify-center rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 px-6 py-3 text-sm font-medium text-zinc-800 transition-colors"
+              className="glass-subtle w-full sm:w-auto min-h-11 inline-flex items-center justify-center rounded-xl hover:brightness-95 px-6 py-3 text-sm font-medium text-zinc-800 dark:text-zinc-100"
             >
               Sign in / Create Account
             </Link>
           </div>
         </div>
 
-        <div className="w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-6 shadow-md">
+        <div className="glass animate-glass-in w-full max-w-md rounded-2xl p-6">
           <svg
             viewBox="0 0 320 260"
             fill="none"

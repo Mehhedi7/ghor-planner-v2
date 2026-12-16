@@ -9,6 +9,7 @@ import {
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
 } from "firebase/auth";
+import { ThemeControls } from "@/components/ThemeControls";
 import { getFirebaseAuth } from "@/lib/firebase/config";
 import { withFirebaseRetry } from "@/lib/firebase/retry";
 
@@ -119,35 +120,48 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-white arch-grid-bg flex flex-col items-center justify-center p-4">
-      <div className="w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-6 sm:p-8 shadow-sm space-y-6">
+    <div className="relative min-h-screen bg-glass-mesh flex flex-col items-center justify-center p-4 overflow-hidden">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-24 -left-24 w-80 h-80 rounded-full bg-emerald-400/20 dark:bg-emerald-500/15 blur-3xl animate-pulse"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -bottom-24 -right-24 w-96 h-96 rounded-full bg-teal-400/20 dark:bg-teal-500/15 blur-3xl animate-pulse"
+      />
+
+      <div className="fixed top-3 right-3 z-20">
+        <ThemeControls />
+      </div>
+
+      <div className="glass-strong animate-glass-in relative z-10 w-full max-w-md rounded-2xl p-6 sm:p-8 space-y-6">
         <div className="text-center space-y-1.5">
           <Link href="/" className="inline-flex items-center gap-2.5">
-            <span className="w-9 h-9 rounded-lg border border-zinc-900 flex items-center justify-center bg-white">
+            <span className="glass-subtle w-9 h-9 rounded-xl flex items-center justify-center">
               <svg
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
                 strokeWidth={1.75}
-                className="w-5 h-5 text-zinc-900"
+                className="w-5 h-5 text-zinc-900 dark:text-zinc-100"
               >
                 <path d="M3 10.5L12 3l9 7.5V21H3V10.5z" />
                 <path d="M9 21v-6h6v6" />
               </svg>
             </span>
-            <span className="text-xl font-semibold tracking-tight text-zinc-900">
+            <span className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
               Ghor Planner{" "}
-              <span className="text-xs font-semibold text-[#14532d] bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-md align-middle">
+              <span className="text-xs font-semibold text-[#14532d] dark:text-emerald-300 bg-emerald-500/15 border border-emerald-500/30 px-1.5 py-0.5 rounded-md align-middle">
                 V2
               </span>
             </span>
           </Link>
-          <p className="text-sm text-zinc-500">
+          <p className="text-sm text-zinc-600 dark:text-zinc-300">
             ঘর প্ল্যানার • Realistic 3D Bangladeshi House Planner
           </p>
         </div>
 
-        <div className="grid grid-cols-2 rounded-xl bg-zinc-100 p-1">
+        <div className="glass-subtle grid grid-cols-2 rounded-xl p-1">
           <button
             type="button"
             onClick={() => {
@@ -157,8 +171,8 @@ export default function LoginPage() {
             }}
             className={`py-2 text-sm font-medium rounded-lg transition-all cursor-pointer ${
               mode === "login"
-                ? "bg-white text-zinc-900 shadow-xs"
-                : "text-zinc-600 hover:text-zinc-900"
+                ? "btn-accent-gradient"
+                : "text-zinc-700 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white"
             }`}
           >
             Log in
@@ -172,8 +186,8 @@ export default function LoginPage() {
             }}
             className={`py-2 text-sm font-medium rounded-lg transition-all cursor-pointer ${
               mode === "signup"
-                ? "bg-white text-zinc-900 shadow-xs"
-                : "text-zinc-600 hover:text-zinc-900"
+                ? "btn-accent-gradient"
+                : "text-zinc-700 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white"
             }`}
           >
             Sign up
@@ -184,7 +198,7 @@ export default function LoginPage() {
           <div className="space-y-1.5">
             <label
               htmlFor="email"
-              className="block text-sm font-medium text-zinc-800"
+              className="block text-sm font-medium text-zinc-800 dark:text-zinc-200"
             >
               Email
             </label>
@@ -196,7 +210,7 @@ export default function LoginPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
-              className="w-full min-h-11 rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none"
+              className="glass-input w-full min-h-11 rounded-xl px-3.5 py-2.5 text-sm placeholder:text-zinc-400"
             />
           </div>
 
@@ -204,7 +218,7 @@ export default function LoginPage() {
             <div className="flex items-center justify-between">
               <label
                 htmlFor="password"
-                className="block text-sm font-medium text-zinc-800"
+                className="block text-sm font-medium text-zinc-800 dark:text-zinc-200"
               >
                 Password
               </label>
@@ -212,7 +226,7 @@ export default function LoginPage() {
                 <button
                   type="button"
                   onClick={handleForgotPassword}
-                  className="text-xs font-medium text-[#14532d] hover:underline cursor-pointer"
+                  className="text-xs font-medium text-[#14532d] dark:text-emerald-400 hover:underline cursor-pointer"
                 >
                   Forgot password?
                 </button>
@@ -227,18 +241,18 @@ export default function LoginPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
-              className="w-full min-h-11 rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none"
+              className="glass-input w-full min-h-11 rounded-xl px-3.5 py-2.5 text-sm placeholder:text-zinc-400"
             />
           </div>
 
           {wakingUp && (
-            <div className="rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-xs text-zinc-700">
+            <div className="glass-subtle rounded-xl px-3.5 py-2.5 text-xs text-zinc-700 dark:text-zinc-200">
               Taking a moment to wake up, please wait...
             </div>
           )}
 
           {errorMsg && (
-            <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-800 flex items-center justify-between gap-2">
+            <div className="rounded-xl border border-red-300/70 bg-red-50/85 dark:bg-red-950/70 px-3.5 py-2.5 text-xs text-red-800 dark:text-red-200 flex items-center justify-between gap-2">
               <span>{errorMsg}</span>
               <button
                 type="submit"
@@ -250,7 +264,7 @@ export default function LoginPage() {
           )}
 
           {infoMsg && (
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-900">
+            <div className="rounded-xl border border-emerald-400/50 bg-emerald-500/15 px-3.5 py-2.5 text-xs text-emerald-900 dark:text-emerald-200">
               {infoMsg}
             </div>
           )}
@@ -258,7 +272,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full min-h-11 rounded-xl bg-[#14532d] hover:bg-[#166534] disabled:opacity-60 text-white font-medium text-sm py-2.5 px-4 transition-colors cursor-pointer"
+            className="btn-accent-gradient w-full min-h-11 rounded-xl disabled:opacity-60 font-medium text-sm py-2.5 px-4 cursor-pointer"
           >
             {loading
               ? mode === "login"

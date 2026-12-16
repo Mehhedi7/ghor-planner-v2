@@ -114,7 +114,7 @@ export type ExteriorPaintId =
 
 export type WindowGrillPattern = "none" | "grid" | "vertical" | "diamond";
 export type VerandaRailingStyle = "ms_pipe" | "grille";
-export type TimeOfDay = "morning" | "noon" | "golden_hour" | "evening";
+export type TimeOfDay = "morning" | "noon" | "golden_hour" | "evening" | "night";
 export type QualityTier = "low" | "medium" | "high";
 
 export interface StructureDetailsConfig {
@@ -129,6 +129,7 @@ export interface StructureDetailsConfig {
   boundaryExplicit?: boolean;
   showTrees: boolean;
   showRoad: boolean;
+  showElectrical?: boolean;
 }
 
 export interface DesignData {
