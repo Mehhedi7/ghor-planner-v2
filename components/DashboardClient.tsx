@@ -194,14 +194,14 @@ export function DashboardClient({
   }
 
   return (
-    <div className="min-h-screen bg-white flex flex-col">
+    <div className="min-h-screen bg-glass-mesh flex flex-col">
       <Header
         userEmail={userEmail}
         rightContent={
           <button
             type="button"
             onClick={() => setLang((l) => (l === "en" ? "bn" : "en"))}
-            className="min-h-9 rounded-xl border border-zinc-300 hover:bg-zinc-50 px-3 py-1.5 text-xs font-medium text-zinc-800 cursor-pointer"
+            className="glass-subtle min-h-9 rounded-xl hover:brightness-95 px-3 py-1.5 text-xs font-medium text-zinc-800 dark:text-zinc-100 cursor-pointer"
           >
             {lang === "en" ? "বাংলা" : "EN"}
           </button>
@@ -211,35 +211,35 @@ export function DashboardClient({
       <main className="flex-1 max-w-6xl w-full mx-auto p-4 sm:p-6 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-semibold text-zinc-900 tracking-tight">
+            <h1 className="text-2xl font-semibold text-zinc-900 dark:text-zinc-100 tracking-tight">
               {t.myDesigns}
             </h1>
-            <p className="text-xs text-zinc-500 mt-0.5">
+            <p className="text-xs text-zinc-600 dark:text-zinc-300 mt-0.5">
               Ghor Planner V2 • Realistic 3D • ঘর প্ল্যানার
             </p>
           </div>
           <button
             type="button"
             onClick={() => setShowNewModal(true)}
-            className="min-h-11 rounded-xl bg-[#14532d] hover:bg-[#166534] text-white font-medium text-sm px-5 py-2.5 transition-colors cursor-pointer self-start sm:self-auto"
+            className="btn-accent-gradient min-h-11 rounded-xl font-medium text-sm px-5 py-2.5 cursor-pointer self-start sm:self-auto"
           >
             {t.newDesign}
           </button>
         </div>
 
         {wakingUp && (
-          <div className="rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm text-zinc-700">
+          <div className="glass-subtle rounded-2xl px-4 py-3 text-sm text-zinc-800 dark:text-zinc-200">
             Taking a moment to wake up, please wait...
           </div>
         )}
 
         {errorMsg && (
-          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 flex items-center justify-between gap-3">
+          <div className="rounded-2xl border border-red-300/70 bg-red-50/85 dark:bg-red-950/70 dark:border-red-800/60 backdrop-blur-md px-4 py-3 text-sm text-red-800 dark:text-red-200 flex items-center justify-between gap-3">
             <span>{errorMsg}</span>
             <button
               type="button"
               onClick={() => void fetchDesigns()}
-              className="rounded-lg border border-red-300 bg-white px-3 py-1 text-xs font-medium text-red-800 hover:bg-red-50 cursor-pointer shrink-0"
+              className="glass-subtle rounded-xl px-3 py-1 text-xs font-medium text-red-800 dark:text-red-200 cursor-pointer shrink-0"
             >
               Retry
             </button>
@@ -249,15 +249,12 @@ export function DashboardClient({
         {loading ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {[1, 2, 3].map((i) => (
-              <div
-                key={i}
-                className="h-64 rounded-2xl border border-zinc-200 bg-zinc-50 animate-pulse"
-              />
+              <div key={i} className="h-64 rounded-2xl glass-skeleton" />
             ))}
           </div>
         ) : designs.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-zinc-300 bg-zinc-50/40 p-10 text-center space-y-4">
-            <div className="mx-auto w-12 h-12 rounded-xl border border-zinc-300 bg-white flex items-center justify-center text-zinc-700">
+          <div className="glass animate-glass-in rounded-2xl border border-dashed p-10 text-center space-y-4">
+            <div className="glass-subtle mx-auto w-12 h-12 rounded-xl flex items-center justify-center text-zinc-800 dark:text-zinc-100">
               <svg
                 viewBox="0 0 24 24"
                 fill="none"
@@ -269,18 +266,18 @@ export function DashboardClient({
                 <path d="M9 21v-6h6v6" />
               </svg>
             </div>
-            <p className="text-sm text-zinc-600">{t.emptyDesigns}</p>
+            <p className="text-sm text-zinc-700 dark:text-zinc-300">{t.emptyDesigns}</p>
             <button
               type="button"
               onClick={() => setShowNewModal(true)}
-              className="min-h-11 rounded-xl bg-[#14532d] hover:bg-[#166534] text-white font-medium text-sm px-5 py-2.5 transition-colors cursor-pointer"
+              className="btn-accent-gradient min-h-11 rounded-xl font-medium text-sm px-5 py-2.5 cursor-pointer"
             >
               {t.newDesign}
             </button>
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {designs.map((design) => {
+            {designs.map((design, idx) => {
               const areaSqFt = Math.round(
                 Number(design.plotWidth) * Number(design.plotLength)
               );
@@ -292,7 +289,8 @@ export function DashboardClient({
               return (
                 <div
                   key={design.id}
-                  className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs hover:border-zinc-400 transition-all flex flex-col gap-3"
+                  style={{ animationDelay: `${Math.min(idx * 45, 240)}ms` }}
+                  className="glass animate-glass-in rounded-2xl p-4 hover:-translate-y-1 hover:shadow-xl transition-all duration-200 flex flex-col gap-3"
                 >
                   <Link href={`/editor/${design.id}`} className="block">
                     <DesignThumbnail design={design} />
@@ -312,11 +310,11 @@ export function DashboardClient({
                           autoFocus
                           value={renameValue}
                           onChange={(e) => setRenameValue(e.target.value)}
-                          className="flex-1 min-w-0 rounded-lg border border-zinc-900 px-2.5 py-1 text-sm"
+                          className="glass-input flex-1 min-w-0 rounded-lg px-2.5 py-1 text-sm"
                         />
                         <button
                           type="submit"
-                          className="rounded-lg bg-zinc-900 text-white px-2.5 py-1 text-xs cursor-pointer"
+                          className="btn-accent-gradient rounded-lg px-2.5 py-1 text-xs cursor-pointer"
                         >
                           Save
                         </button>
@@ -324,13 +322,13 @@ export function DashboardClient({
                     ) : (
                       <Link
                         href={`/editor/${design.id}`}
-                        className="font-semibold text-zinc-900 hover:underline block truncate"
+                        className="font-semibold text-zinc-900 dark:text-zinc-100 hover:underline block truncate tracking-tight"
                       >
                         {design.name}
                       </Link>
                     )}
 
-                    <div className="text-xs text-zinc-500 flex flex-wrap gap-x-3 gap-y-0.5">
+                    <div className="text-xs text-zinc-600 dark:text-zinc-300 flex flex-wrap gap-x-3 gap-y-0.5">
                       <span>
                         {t.floors}:{" "}
                         {design.data?.floors?.length || design.floors}
@@ -340,38 +338,38 @@ export function DashboardClient({
                         &apos; ({areaSqFt} sq ft)
                       </span>
                     </div>
-                    <div className="text-[11px] text-zinc-400">
+                    <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
                       {t.edited}: {editedDate}
                     </div>
                   </div>
 
                   {confirmDeleteId === design.id ? (
-                    <div className="rounded-xl border border-red-200 bg-red-50 p-2.5 flex items-center justify-between gap-2">
-                      <span className="text-xs text-red-800">
+                    <div className="rounded-xl border border-red-300/70 bg-red-50/85 dark:bg-red-950/70 p-2.5 flex items-center justify-between gap-2">
+                      <span className="text-xs text-red-800 dark:text-red-200">
                         {t.confirmDelete}
                       </span>
                       <div className="flex gap-1.5 shrink-0">
                         <button
                           type="button"
                           onClick={() => setConfirmDeleteId(null)}
-                          className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1 text-xs cursor-pointer"
+                          className="glass-subtle rounded-lg px-2.5 py-1 text-xs text-zinc-800 dark:text-zinc-100 cursor-pointer"
                         >
                           {t.cancel}
                         </button>
                         <button
                           type="button"
                           onClick={() => handleDelete(design.id)}
-                          className="rounded-lg bg-red-700 text-white px-2.5 py-1 text-xs cursor-pointer"
+                          className="rounded-lg bg-red-700 hover:bg-red-800 text-white px-2.5 py-1 text-xs cursor-pointer"
                         >
                           {t.delete}
                         </button>
                       </div>
                     </div>
                   ) : (
-                    <div className="flex items-center gap-1.5 pt-1 border-t border-zinc-100">
+                    <div className="flex items-center gap-1.5 pt-2 border-t border-black/10 dark:border-white/10">
                       <Link
                         href={`/editor/${design.id}`}
-                        className="flex-1 min-h-9 inline-flex items-center justify-center rounded-xl bg-[#14532d] hover:bg-[#166534] text-white text-xs font-medium px-3 transition-colors"
+                        className="btn-accent-gradient flex-1 min-h-9 inline-flex items-center justify-center rounded-xl text-xs font-medium px-3"
                       >
                         {t.openEditor}
                       </Link>
@@ -381,21 +379,21 @@ export function DashboardClient({
                           setRenamingId(design.id);
                           setRenameValue(design.name);
                         }}
-                        className="min-h-9 rounded-xl border border-zinc-200 hover:bg-zinc-50 px-2.5 text-xs text-zinc-700 cursor-pointer"
+                        className="glass-subtle min-h-9 rounded-xl hover:brightness-95 px-2.5 text-xs text-zinc-800 dark:text-zinc-200 cursor-pointer"
                       >
                         {t.rename}
                       </button>
                       <button
                         type="button"
                         onClick={() => handleDuplicate(design)}
-                        className="min-h-9 rounded-xl border border-zinc-200 hover:bg-zinc-50 px-2.5 text-xs text-zinc-700 cursor-pointer"
+                        className="glass-subtle min-h-9 rounded-xl hover:brightness-95 px-2.5 text-xs text-zinc-800 dark:text-zinc-200 cursor-pointer"
                       >
                         {t.duplicate}
                       </button>
                       <button
                         type="button"
                         onClick={() => setConfirmDeleteId(design.id)}
-                        className="min-h-9 rounded-xl border border-zinc-200 hover:bg-red-50 hover:text-red-700 hover:border-red-200 px-2.5 text-xs text-zinc-600 cursor-pointer"
+                        className="glass-subtle min-h-9 rounded-xl hover:bg-red-500/15 hover:text-red-700 dark:hover:text-red-300 px-2.5 text-xs text-zinc-700 dark:text-zinc-300 cursor-pointer"
                       >
                         {t.delete}
                       </button>

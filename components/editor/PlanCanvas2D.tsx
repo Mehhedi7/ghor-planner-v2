@@ -127,6 +127,8 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
     render2DMode,
     gridSnapFt,
     lang,
+    uiLeftOpen,
+    uiHidden,
     setSelected,
     setSelectedItems,
     toggleSelectItem,
@@ -360,16 +362,32 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
 
   const placedLabels: LabelBox[] = [];
 
+  const topOffsetClass = uiHidden ? "top-3" : "top-[74px]";
+  const leftOffsetClass = uiHidden
+    ? "left-3"
+    : uiLeftOpen
+      ? "left-3 lg:left-[284px]"
+      : "left-3 lg:left-24";
+  const bottomZoomClass = uiHidden
+    ? "bottom-3 right-3"
+    : "bottom-[66px] right-3 lg:bottom-[72px] lg:right-[320px]";
+
   return (
-    <div className={`relative w-full h-full flex flex-col overflow-hidden select-none ${colored ? "bg-[#f3f3f0]" : "bg-white"}`}>
+    <div
+      className={`relative w-full h-full flex flex-col overflow-hidden select-none ${
+        colored ? "bg-[#f3f3f0] dark:bg-[#0d1412]" : "bg-white dark:bg-[#101614]"
+      }`}
+    >
       {overlappingIds.size > 0 && (
-        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-10 rounded-full border border-red-300 bg-red-50 px-3.5 py-1 text-xs font-medium text-red-800 shadow-xs">
+        <div
+          className={`absolute ${topOffsetClass} left-1/2 -translate-x-1/2 z-10 rounded-full border border-red-300/70 bg-red-50/90 dark:bg-red-950/85 dark:border-red-700/60 backdrop-blur-md px-3.5 py-1 text-xs font-medium text-red-800 dark:text-red-200 shadow-sm`}
+        >
           {t.overlapWarning}
         </div>
       )}
 
       {!readOnly && (
-        <div className="absolute top-3 left-3 z-10 flex items-center gap-1.5">
+        <div className={`absolute ${topOffsetClass} ${leftOffsetClass} z-10 flex items-center gap-1.5 transition-all duration-200`}>
           <button
             type="button"
             onClick={() => setMultiSelectMode((v) => !v)}
@@ -378,10 +396,10 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
                 ? "একাধিক ঘর বা বস্তু নির্বাচন করুন (অথবা Shift+ক্লিক / বক্স ড্র্যাগ)"
                 : "Select multiple rooms or objects (or Shift+Click / drag box)"
             }
-            className={`h-8 px-2.5 rounded-xl border text-[11px] font-medium shadow-xs inline-flex items-center gap-1.5 cursor-pointer transition ${
+            className={`min-h-9 h-9 px-2.5 rounded-xl text-[11px] font-medium inline-flex items-center gap-1.5 cursor-pointer transition ${
               multiSelectMode
-                ? "bg-[#14532d] text-white border-[#14532d]"
-                : "bg-white/95 text-zinc-700 border-zinc-200 hover:bg-zinc-50"
+                ? "btn-accent-gradient border border-transparent"
+                : "glass text-zinc-800 dark:text-zinc-100 hover:brightness-95"
             }`}
           >
             <CheckSquare className="w-3.5 h-3.5" />
@@ -389,14 +407,14 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
           </button>
 
           {selectedItems.length > 0 && (
-            <div className="h-8 px-2.5 rounded-xl border border-emerald-200 bg-white/95 text-[11px] font-medium text-[#14532d] shadow-xs inline-flex items-center gap-2">
+            <div className="glass h-9 px-2.5 rounded-xl text-[11px] font-medium text-[#14532d] dark:text-emerald-300 inline-flex items-center gap-2">
               <span>
                 {selectedItems.length} {lang === "bn" ? "নির্বাচিত" : "selected"}
               </span>
               <button
                 type="button"
                 onClick={() => setSelected(null)}
-                className="text-zinc-500 hover:text-zinc-900 underline cursor-pointer"
+                className="text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white underline cursor-pointer"
               >
                 {lang === "bn" ? "বাতিল" : "Clear"}
               </button>
@@ -405,10 +423,12 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
         </div>
       )}
 
-      <div className="absolute bottom-3 right-3 z-10 flex items-center gap-1 rounded-xl border border-zinc-200 bg-white/95 p-1 shadow-xs">
-        <button type="button" onClick={() => setZoom((z) => Math.max(0.6, +(z - 0.15).toFixed(2)))} className="w-8 h-8 rounded-lg hover:bg-zinc-100 text-sm font-medium text-zinc-800 cursor-pointer" aria-label="Zoom out">−</button>
-        <span className="px-1.5 text-xs font-mono text-zinc-600">{Math.round(zoom * 100)}%</span>
-        <button type="button" onClick={() => setZoom((z) => Math.min(2.5, +(z + 0.15).toFixed(2)))} className="w-8 h-8 rounded-lg hover:bg-zinc-100 text-sm font-medium text-zinc-800 cursor-pointer" aria-label="Zoom in">+</button>
+      <div
+        className={`glass absolute ${bottomZoomClass} z-10 flex items-center gap-1 rounded-xl p-1 transition-all duration-200`}
+      >
+        <button type="button" onClick={() => setZoom((z) => Math.max(0.6, +(z - 0.15).toFixed(2)))} className="w-8 h-8 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 text-sm font-medium text-zinc-800 dark:text-zinc-100 cursor-pointer" aria-label="Zoom out">−</button>
+        <span className="px-1.5 text-xs font-mono text-zinc-700 dark:text-zinc-200">{Math.round(zoom * 100)}%</span>
+        <button type="button" onClick={() => setZoom((z) => Math.min(2.5, +(z + 0.15).toFixed(2)))} className="w-8 h-8 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 text-sm font-medium text-zinc-800 dark:text-zinc-100 cursor-pointer" aria-label="Zoom in">+</button>
       </div>
 
       <svg

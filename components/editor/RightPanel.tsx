@@ -38,9 +38,9 @@ function FeetInchInputs({
 
   return (
     <div className="space-y-1">
-      <label className="block text-[11px] font-medium text-zinc-600">{label}</label>
+      <label className="block text-[11px] font-medium text-zinc-700 dark:text-zinc-300">{label}</label>
       <div className="grid grid-cols-2 gap-1.5">
-        <div className="flex items-center rounded-lg border border-zinc-300 bg-white px-2">
+        <div className="glass-input flex items-center rounded-lg px-2">
           <input
             type="number"
             min={minFtInput}
@@ -55,11 +55,11 @@ function FeetInchInputs({
                 )
               )
             }
-            className="w-full py-1.5 text-xs focus:outline-none"
+            className="w-full bg-transparent py-1.5 text-xs focus:outline-none text-zinc-900 dark:text-zinc-100"
           />
-          <span className="text-[10px] text-zinc-400">ft</span>
+          <span className="text-[10px] text-zinc-500 dark:text-zinc-400">ft</span>
         </div>
-        <div className="flex items-center rounded-lg border border-zinc-300 bg-white px-2">
+        <div className="glass-input flex items-center rounded-lg px-2">
           <input
             type="number"
             min={0}
@@ -74,9 +74,9 @@ function FeetInchInputs({
                 )
               )
             }
-            className="w-full py-1.5 text-xs focus:outline-none"
+            className="w-full bg-transparent py-1.5 text-xs focus:outline-none text-zinc-900 dark:text-zinc-100"
           />
-          <span className="text-[10px] text-zinc-400">in</span>
+          <span className="text-[10px] text-zinc-500 dark:text-zinc-400">in</span>
         </div>
       </div>
     </div>
@@ -148,56 +148,58 @@ export function RightPanel() {
   };
 
   return (
-    <div className="flex flex-col h-full bg-[#f8f8f6]">
-      <div className="grid grid-cols-3 border-b border-zinc-200 p-1 gap-1 shrink-0 bg-white">
-        <button
-          type="button"
-          onClick={() => setTab("props")}
-          className={`py-2 text-[11px] font-medium rounded-lg cursor-pointer truncate ${
-            tab === "props"
-              ? "bg-[#14532d] text-white"
-              : "text-zinc-600 hover:bg-zinc-100"
-          }`}
-        >
-          {t.properties}
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab("details")}
-          className={`py-2 text-[11px] font-medium rounded-lg cursor-pointer truncate ${
-            tab === "details"
-              ? "bg-[#14532d] text-white"
-              : "text-zinc-600 hover:bg-zinc-100"
-          }`}
-        >
-          {t.details}
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab("summary")}
-          className={`py-2 text-[11px] font-medium rounded-lg cursor-pointer truncate ${
-            tab === "summary"
-              ? "bg-[#14532d] text-white"
-              : "text-zinc-600 hover:bg-zinc-100"
-          }`}
-        >
-          {t.summary}
-        </button>
+    <div className="flex flex-col h-full bg-transparent text-zinc-900 dark:text-zinc-100">
+      <div className="px-2.5 pt-2.5 shrink-0">
+        <div className="glass-subtle grid grid-cols-3 p-1 gap-1 rounded-xl">
+          <button
+            type="button"
+            onClick={() => setTab("props")}
+            className={`py-2 text-[11px] font-medium rounded-lg cursor-pointer truncate transition ${
+              tab === "props"
+                ? "btn-accent-gradient"
+                : "text-zinc-700 dark:text-zinc-300 hover:bg-white/40 dark:hover:bg-white/10"
+            }`}
+          >
+            {t.properties}
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("details")}
+            className={`py-2 text-[11px] font-medium rounded-lg cursor-pointer truncate transition ${
+              tab === "details"
+                ? "btn-accent-gradient"
+                : "text-zinc-700 dark:text-zinc-300 hover:bg-white/40 dark:hover:bg-white/10"
+            }`}
+          >
+            {t.details}
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("summary")}
+            className={`py-2 text-[11px] font-medium rounded-lg cursor-pointer truncate transition ${
+              tab === "summary"
+                ? "btn-accent-gradient"
+                : "text-zinc-700 dark:text-zinc-300 hover:bg-white/40 dark:hover:bg-white/10"
+            }`}
+          >
+            {t.summary}
+          </button>
+        </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
+      <div className="flex-1 overflow-y-auto p-3 space-y-4">
         {tab === "props" && (
           <>
             {multiCount === 0 && (
               <div className="space-y-3">
-                <p className="text-xs text-zinc-500 leading-relaxed">
+                <p className="text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed">
                   {t.selectHint}
                 </p>
 
                 {floor && (
-                  <div className="rounded-xl border border-zinc-200 bg-white p-3 space-y-2.5">
+                  <div className="glass-subtle rounded-xl p-3 space-y-2.5">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-zinc-900">
+                      <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
                         {getFloorLabel(activeFloorIndex, lang)} Size
                       </span>
                       <button
@@ -210,7 +212,7 @@ export function RightPanel() {
                             offsetY: 0,
                           })
                         }
-                        className="text-[11px] font-medium text-[#14532d] hover:underline cursor-pointer"
+                        className="text-[11px] font-medium text-[#14532d] dark:text-emerald-400 hover:underline cursor-pointer"
                       >
                         Match Plot
                       </button>
@@ -231,7 +233,7 @@ export function RightPanel() {
                     />
                     <div className="grid grid-cols-2 gap-1.5">
                       <div>
-                        <label className="block text-[10px] text-zinc-500 mb-0.5">
+                        <label className="block text-[10px] text-zinc-600 dark:text-zinc-400 mb-0.5">
                           Offset X (ft)
                         </label>
                         <input
@@ -243,11 +245,11 @@ export function RightPanel() {
                               offsetX: Number(e.target.value) || 0,
                             })
                           }
-                          className="w-full rounded-lg border border-zinc-300 px-2 py-1 text-xs"
+                          className="glass-input w-full rounded-lg px-2 py-1 text-xs"
                         />
                       </div>
                       <div>
-                        <label className="block text-[10px] text-zinc-500 mb-0.5">
+                        <label className="block text-[10px] text-zinc-600 dark:text-zinc-400 mb-0.5">
                           Offset Y (ft)
                         </label>
                         <input
@@ -259,7 +261,7 @@ export function RightPanel() {
                               offsetY: Number(e.target.value) || 0,
                             })
                           }
-                          className="w-full rounded-lg border border-zinc-300 px-2 py-1 text-xs"
+                          className="glass-input w-full rounded-lg px-2 py-1 text-xs"
                         />
                       </div>
                     </div>
@@ -267,7 +269,7 @@ export function RightPanel() {
                       <button
                         type="button"
                         onClick={() => removeFloor(activeFloorIndex)}
-                        className="w-full min-h-8 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-[11px] font-medium text-red-700 cursor-pointer"
+                        className="w-full min-h-8 rounded-lg border border-red-300/70 bg-red-50/80 dark:bg-red-950/60 dark:border-red-800/60 hover:bg-red-100/80 text-[11px] font-medium text-red-700 dark:text-red-300 cursor-pointer"
                       >
                         {lang === "bn"
                           ? `${getFloorLabel(activeFloorIndex, lang)} মুছুন`
@@ -282,7 +284,7 @@ export function RightPanel() {
             {selectedRoom && (
               <div className="space-y-3">
                 <div className="space-y-1">
-                  <label className="block text-[11px] font-medium text-zinc-600">
+                  <label className="block text-[11px] font-medium text-zinc-700 dark:text-zinc-300">
                     Room Name
                   </label>
                   <input
@@ -291,7 +293,7 @@ export function RightPanel() {
                     onChange={(e) =>
                       updateRoom(selectedRoom.id, { name: e.target.value })
                     }
-                    className="w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs"
+                    className="glass-input w-full rounded-lg px-2.5 py-1.5 text-xs"
                   />
                 </div>
                 <FeetInchInputs
@@ -304,14 +306,14 @@ export function RightPanel() {
                   valueFt={selectedRoom.length}
                   onChange={(l) => updateRoom(selectedRoom.id, { length: l }, true)}
                 />
-                <div className="text-xs text-zinc-600 bg-white border border-zinc-200 rounded-lg p-2 font-mono">
+                <div className="glass-subtle text-xs text-zinc-700 dark:text-zinc-200 rounded-lg p-2 font-mono">
                   Area: {round2(selectedRoom.width * selectedRoom.length)} sq ft •{" "}
                   {getFloorLabel(activeFloorIndex, lang)}
                 </div>
                 <button
                   type="button"
                   onClick={() => populateRoomPreset(selectedRoom.id)}
-                  className="w-full min-h-9 rounded-xl border border-[#14532d] bg-[#14532d]/5 hover:bg-[#14532d]/10 text-xs font-medium text-[#14532d] cursor-pointer transition-colors"
+                  className="glass-subtle w-full min-h-9 rounded-xl border border-[#14532d]/40 hover:border-[#14532d] text-xs font-medium text-[#14532d] dark:text-emerald-300 cursor-pointer transition-colors"
                 >
                   {lang === "bn"
                     ? "+ সাধারণ আসবাব ও দরজা যোগ করুন"
@@ -323,7 +325,7 @@ export function RightPanel() {
             {selectedStair && (
               <div className="space-y-3">
                 <div className="space-y-1">
-                  <label className="block text-[11px] font-medium text-zinc-600">
+                  <label className="block text-[11px] font-medium text-zinc-700 dark:text-zinc-300">
                     Stair Type
                   </label>
                   <select
@@ -335,7 +337,7 @@ export function RightPanel() {
                         true
                       )
                     }
-                    className="w-full rounded-lg border border-zinc-300 px-2.5 py-1.5 text-xs bg-white"
+                    className="glass-input w-full rounded-lg px-2.5 py-1.5 text-xs"
                   >
                     <option value="straight">Straight</option>
                     <option value="l_shape">L-Shape</option>
@@ -344,7 +346,7 @@ export function RightPanel() {
                 </div>
 
                 <div className="space-y-1">
-                  <label className="block text-[11px] font-medium text-zinc-600">
+                  <label className="block text-[11px] font-medium text-zinc-700 dark:text-zinc-300">
                     Direction (UP)
                   </label>
                   <select
@@ -356,7 +358,7 @@ export function RightPanel() {
                         true
                       )
                     }
-                    className="w-full rounded-lg border border-zinc-300 px-2.5 py-1.5 text-xs bg-white"
+                    className="glass-input w-full rounded-lg px-2.5 py-1.5 text-xs"
                   >
                     <option value="north">North (Up • 0°)</option>
                     <option value="east">East (Right • 90°)</option>
@@ -367,7 +369,7 @@ export function RightPanel() {
 
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="block text-[11px] text-zinc-600 mb-1">
+                    <label className="block text-[11px] text-zinc-700 dark:text-zinc-300 mb-1">
                       Riser (in)
                     </label>
                     <input
@@ -383,11 +385,11 @@ export function RightPanel() {
                           true
                         )
                       }
-                      className="w-full rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-xs"
+                      className="glass-input w-full rounded-lg px-2 py-1.5 text-xs"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] text-zinc-600 mb-1">
+                    <label className="block text-[11px] text-zinc-700 dark:text-zinc-300 mb-1">
                       Tread (in)
                     </label>
                     <input
@@ -403,7 +405,7 @@ export function RightPanel() {
                           true
                         )
                       }
-                      className="w-full rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-xs"
+                      className="glass-input w-full rounded-lg px-2 py-1.5 text-xs"
                     />
                   </div>
                 </div>
@@ -426,7 +428,7 @@ export function RightPanel() {
                     Number(design.floorHeight) || 10
                   );
                   return (
-                    <div className="rounded-lg bg-white border border-zinc-200 p-2.5 text-xs font-mono text-zinc-700 space-y-0.5">
+                    <div className="glass-subtle rounded-lg p-2.5 text-xs font-mono text-zinc-700 dark:text-zinc-200 space-y-0.5">
                       <div>Steps (Risers): {m.numRisers}</div>
                       <div>Treads: {m.numTreads}</div>
                       <div>Floor Height: {design.floorHeight}&apos;</div>
@@ -439,7 +441,7 @@ export function RightPanel() {
             {selectedFurniture && (
               <div className="space-y-3">
                 <div className="space-y-1">
-                  <label className="block text-[11px] font-medium text-zinc-600">
+                  <label className="block text-[11px] font-medium text-zinc-700 dark:text-zinc-300">
                     Label
                   </label>
                   <input
@@ -450,7 +452,7 @@ export function RightPanel() {
                         label: e.target.value,
                       })
                     }
-                    className="w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs"
+                    className="glass-input w-full rounded-lg px-2.5 py-1.5 text-xs"
                   />
                 </div>
                 <FeetInchInputs
@@ -489,7 +491,7 @@ export function RightPanel() {
                 return (
                   <div className="space-y-3">
                     <div className="space-y-1">
-                      <label className="block text-[11px] font-medium text-zinc-600">
+                      <label className="block text-[11px] font-medium text-zinc-700 dark:text-zinc-300">
                         Room
                       </label>
                       <select
@@ -501,7 +503,7 @@ export function RightPanel() {
                             true
                           )
                         }
-                        className="w-full rounded-lg border border-zinc-300 px-2.5 py-1.5 text-xs bg-white"
+                        className="glass-input w-full rounded-lg px-2.5 py-1.5 text-xs"
                       >
                         {floor?.rooms.map((rm) => (
                           <option key={rm.id} value={rm.id}>
@@ -512,7 +514,7 @@ export function RightPanel() {
                     </div>
 
                     <div className="space-y-1">
-                      <label className="block text-[11px] font-medium text-zinc-600">
+                      <label className="block text-[11px] font-medium text-zinc-700 dark:text-zinc-300">
                         Wall
                       </label>
                       <select
@@ -524,7 +526,7 @@ export function RightPanel() {
                             true
                           )
                         }
-                        className="w-full rounded-lg border border-zinc-300 px-2.5 py-1.5 text-xs bg-white"
+                        className="glass-input w-full rounded-lg px-2.5 py-1.5 text-xs"
                       >
                         <option value="north">North (Top)</option>
                         <option value="south">South (Bottom)</option>
@@ -534,7 +536,7 @@ export function RightPanel() {
                     </div>
 
                     <div className="space-y-1">
-                      <div className="flex justify-between text-[11px] text-zinc-600">
+                      <div className="flex justify-between text-[11px] text-zinc-700 dark:text-zinc-300">
                         <span className="font-medium">Position along wall</span>
                         <span className="font-mono">
                           {formatFeetInches(
@@ -589,7 +591,7 @@ export function RightPanel() {
                               true
                             )
                           }
-                          className="min-h-8 rounded-lg border border-zinc-300 bg-white hover:bg-zinc-50 text-[11px] font-medium text-zinc-800 cursor-pointer"
+                          className="glass-subtle min-h-8 rounded-lg text-[11px] font-medium text-zinc-800 dark:text-zinc-100 hover:brightness-95 cursor-pointer"
                         >
                           Flip In/Out
                         </button>
@@ -602,7 +604,7 @@ export function RightPanel() {
                               true
                             )
                           }
-                          className="min-h-8 rounded-lg border border-zinc-300 bg-white hover:bg-zinc-50 text-[11px] font-medium text-zinc-800 cursor-pointer"
+                          className="glass-subtle min-h-8 rounded-lg text-[11px] font-medium text-zinc-800 dark:text-zinc-100 hover:brightness-95 cursor-pointer"
                         >
                           Flip Hinge
                         </button>
@@ -614,43 +616,43 @@ export function RightPanel() {
 
             {multiCount > 1 && (
               <div className="space-y-3 text-xs">
-                <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 space-y-1.5">
+                <div className="glass-subtle rounded-xl border border-emerald-400/40 p-3 space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <span className="font-semibold text-[#14532d]">
+                    <span className="font-semibold text-[#14532d] dark:text-emerald-300">
                       {multiCount}{" "}
                       {lang === "bn" ? "টি আইটেম নির্বাচিত" : "Items Selected"}
                     </span>
                     <button
                       type="button"
                       onClick={() => setSelected(null)}
-                      className="text-[11px] font-medium text-zinc-600 hover:text-zinc-900 underline cursor-pointer"
+                      className="text-[11px] font-medium text-zinc-600 dark:text-zinc-300 hover:underline cursor-pointer"
                     >
                       {lang === "bn" ? "বাদ দিন" : "Clear"}
                     </button>
                   </div>
                   <div className="flex flex-wrap gap-1.5 pt-0.5 text-[10px]">
                     {groupCounts.rooms > 0 && (
-                      <span className="rounded-md bg-white border border-emerald-200 px-1.5 py-0.5 text-zinc-700 font-medium">
+                      <span className="glass-subtle rounded-md px-1.5 py-0.5 text-zinc-800 dark:text-zinc-100 font-medium">
                         {groupCounts.rooms} Room{groupCounts.rooms > 1 ? "s" : ""}
                       </span>
                     )}
                     {groupCounts.furniture > 0 && (
-                      <span className="rounded-md bg-white border border-emerald-200 px-1.5 py-0.5 text-zinc-700 font-medium">
+                      <span className="glass-subtle rounded-md px-1.5 py-0.5 text-zinc-800 dark:text-zinc-100 font-medium">
                         {groupCounts.furniture} Object{groupCounts.furniture > 1 ? "s" : ""}
                       </span>
                     )}
                     {groupCounts.stairs > 0 && (
-                      <span className="rounded-md bg-white border border-emerald-200 px-1.5 py-0.5 text-zinc-700 font-medium">
+                      <span className="glass-subtle rounded-md px-1.5 py-0.5 text-zinc-800 dark:text-zinc-100 font-medium">
                         {groupCounts.stairs} Stair{groupCounts.stairs > 1 ? "s" : ""}
                       </span>
                     )}
                     {groupCounts.openings > 0 && (
-                      <span className="rounded-md bg-white border border-emerald-200 px-1.5 py-0.5 text-zinc-700 font-medium">
+                      <span className="glass-subtle rounded-md px-1.5 py-0.5 text-zinc-800 dark:text-zinc-100 font-medium">
                         {groupCounts.openings} Opening{groupCounts.openings > 1 ? "s" : ""}
                       </span>
                     )}
                   </div>
-                  <p className="text-[11px] text-zinc-600 pt-1">
+                  <p className="text-[11px] text-zinc-600 dark:text-zinc-300 pt-1">
                     {lang === "bn"
                       ? "নির্বাচিত যেকোনো ঘর বা বস্তু টেনে একসাথে সরান।"
                       : "Drag any highlighted item on the 2D plan to move the whole group together."}
@@ -660,12 +662,12 @@ export function RightPanel() {
                 {(groupCounts.rooms > 0 ||
                   groupCounts.furniture > 0 ||
                   groupCounts.stairs > 0) && (
-                  <div className="rounded-xl border border-zinc-200 bg-white p-3 space-y-2">
+                  <div className="glass-subtle rounded-xl p-3 space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className="font-semibold text-zinc-900">
+                      <span className="font-semibold text-zinc-900 dark:text-zinc-100">
                         {lang === "bn" ? "একসাথে সরান" : "Move Group"}
                       </span>
-                      <span className="text-[10px] font-mono text-zinc-400">
+                      <span className="text-[10px] font-mono text-zinc-500 dark:text-zinc-400">
                         step {gridSnapFt}ft
                       </span>
                     </div>
@@ -674,7 +676,7 @@ export function RightPanel() {
                       <button
                         type="button"
                         onClick={() => nudgeSelectedItems(0, -gridSnapFt)}
-                        className="h-8 rounded-lg border border-zinc-300 bg-zinc-50 hover:bg-zinc-100 text-xs font-semibold text-zinc-800 cursor-pointer"
+                        className="glass-subtle h-8 rounded-lg text-xs font-semibold text-zinc-800 dark:text-zinc-100 hover:brightness-95 cursor-pointer"
                         title="Move Up"
                       >
                         ↑
@@ -683,7 +685,7 @@ export function RightPanel() {
                       <button
                         type="button"
                         onClick={() => nudgeSelectedItems(-gridSnapFt, 0)}
-                        className="h-8 rounded-lg border border-zinc-300 bg-zinc-50 hover:bg-zinc-100 text-xs font-semibold text-zinc-800 cursor-pointer"
+                        className="glass-subtle h-8 rounded-lg text-xs font-semibold text-zinc-800 dark:text-zinc-100 hover:brightness-95 cursor-pointer"
                         title="Move Left"
                       >
                         ←
@@ -691,7 +693,7 @@ export function RightPanel() {
                       <button
                         type="button"
                         onClick={() => nudgeSelectedItems(0, gridSnapFt)}
-                        className="h-8 rounded-lg border border-zinc-300 bg-zinc-50 hover:bg-zinc-100 text-xs font-semibold text-zinc-800 cursor-pointer"
+                        className="glass-subtle h-8 rounded-lg text-xs font-semibold text-zinc-800 dark:text-zinc-100 hover:brightness-95 cursor-pointer"
                         title="Move Down"
                       >
                         ↓
@@ -699,7 +701,7 @@ export function RightPanel() {
                       <button
                         type="button"
                         onClick={() => nudgeSelectedItems(gridSnapFt, 0)}
-                        className="h-8 rounded-lg border border-zinc-300 bg-zinc-50 hover:bg-zinc-100 text-xs font-semibold text-zinc-800 cursor-pointer"
+                        className="glass-subtle h-8 rounded-lg text-xs font-semibold text-zinc-800 dark:text-zinc-100 hover:brightness-95 cursor-pointer"
                         title="Move Right"
                       >
                         →
@@ -712,14 +714,14 @@ export function RightPanel() {
                   <button
                     type="button"
                     onClick={rotateSelected}
-                    className="flex-1 min-h-9 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 text-xs font-medium text-zinc-800 cursor-pointer"
+                    className="glass-subtle flex-1 min-h-9 rounded-xl text-xs font-medium text-zinc-800 dark:text-zinc-100 hover:brightness-95 cursor-pointer"
                   >
                     {lang === "bn" ? "সব ঘোরান" : "Rotate All"}
                   </button>
                   <button
                     type="button"
                     onClick={deleteSelected}
-                    className="flex-1 min-h-9 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-xs font-medium text-red-700 cursor-pointer"
+                    className="flex-1 min-h-9 rounded-xl border border-red-300/70 bg-red-50/85 dark:bg-red-950/65 dark:border-red-800/60 hover:bg-red-100/90 text-xs font-medium text-red-700 dark:text-red-300 cursor-pointer"
                   >
                     {lang === "bn" ? `মুছুন (${multiCount})` : `Delete All (${multiCount})`}
                   </button>
@@ -728,18 +730,18 @@ export function RightPanel() {
             )}
 
             {selected && isSingle && (
-              <div className="flex gap-2 pt-2 border-t border-zinc-200">
+              <div className="flex gap-2 pt-2 border-t border-black/10 dark:border-white/10">
                 <button
                   type="button"
                   onClick={rotateSelected}
-                  className="flex-1 min-h-9 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 text-xs font-medium text-zinc-800 cursor-pointer"
+                  className="glass-subtle flex-1 min-h-9 rounded-xl text-xs font-medium text-zinc-800 dark:text-zinc-100 hover:brightness-95 cursor-pointer"
                 >
                   {selected.kind === "opening" ? "Next Wall" : t.rotate}
                 </button>
                 <button
                   type="button"
                   onClick={deleteSelected}
-                  className="flex-1 min-h-9 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-xs font-medium text-red-700 cursor-pointer"
+                  className="flex-1 min-h-9 rounded-xl border border-red-300/70 bg-red-50/85 dark:bg-red-950/65 dark:border-red-800/60 hover:bg-red-100/90 text-xs font-medium text-red-700 dark:text-red-300 cursor-pointer"
                 >
                   {t.deleteItem}
                 </button>
@@ -750,8 +752,8 @@ export function RightPanel() {
 
         {tab === "details" && (
           <div className="space-y-3 text-xs">
-            <div className="rounded-xl border border-zinc-200 bg-white p-3 space-y-2">
-              <div className="font-semibold text-zinc-900">
+            <div className="glass-subtle rounded-xl p-3 space-y-2">
+              <div className="font-semibold text-zinc-900 dark:text-zinc-100">
                 Exterior Paint Color
               </div>
               <div className="grid grid-cols-3 gap-1.5">
@@ -763,17 +765,17 @@ export function RightPanel() {
                       key={id}
                       type="button"
                       onClick={() => updateDetails({ exteriorColor: id })}
-                      className={`rounded-lg border p-1.5 text-center cursor-pointer transition-all ${
+                      className={`glass-subtle rounded-lg p-1.5 text-center cursor-pointer transition-all ${
                         active
-                          ? "border-[#14532d] ring-1 ring-[#14532d]"
-                          : "border-zinc-200"
+                          ? "border-[#14532d] ring-2 ring-[#14532d]/60"
+                          : "hover:brightness-95"
                       }`}
                     >
                       <span
-                        className="block w-full h-4 rounded-xs border border-zinc-300 mb-1"
+                        className="block w-full h-4 rounded-xs border border-zinc-300/80 mb-1"
                         style={{ backgroundColor: p.hex }}
                       />
-                      <span className="block text-[10px] text-zinc-700 truncate">
+                      <span className="block text-[10px] text-zinc-700 dark:text-zinc-200 truncate">
                         {lang === "bn" ? p.bn : p.label}
                       </span>
                     </button>
@@ -782,12 +784,12 @@ export function RightPanel() {
               </div>
             </div>
 
-            <div className="rounded-xl border border-zinc-200 bg-white p-3 space-y-2">
-              <div className="font-semibold text-zinc-900">
+            <div className="glass-subtle rounded-xl p-3 space-y-2">
+              <div className="font-semibold text-zinc-900 dark:text-zinc-100">
                 Grills &amp; Railings
               </div>
               <div>
-                <label className="block text-[11px] text-zinc-600 mb-1">
+                <label className="block text-[11px] text-zinc-700 dark:text-zinc-300 mb-1">
                   Window Grill Pattern
                 </label>
                 <select
@@ -797,7 +799,7 @@ export function RightPanel() {
                       windowGrillPattern: e.target.value as WindowGrillPattern,
                     })
                   }
-                  className="w-full rounded-lg border border-zinc-300 px-2.5 py-1.5 text-xs bg-white"
+                  className="glass-input w-full rounded-lg px-2.5 py-1.5 text-xs"
                 >
                   <option value="grid">Square Grid (গ্রিড)</option>
                   <option value="vertical">Vertical Bars (লম্বা বার)</option>
@@ -806,7 +808,7 @@ export function RightPanel() {
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] text-zinc-600 mb-1">
+                <label className="block text-[11px] text-zinc-700 dark:text-zinc-300 mb-1">
                   Veranda Railing Style
                 </label>
                 <select
@@ -816,7 +818,7 @@ export function RightPanel() {
                       verandaRailingStyle: e.target.value as VerandaRailingStyle,
                     })
                   }
-                  className="w-full rounded-lg border border-zinc-300 px-2.5 py-1.5 text-xs bg-white"
+                  className="glass-input w-full rounded-lg px-2.5 py-1.5 text-xs"
                 >
                   <option value="ms_pipe">MS Pipe + Handrail</option>
                   <option value="grille">Ornamental Grille</option>
@@ -824,8 +826,8 @@ export function RightPanel() {
               </div>
             </div>
 
-            <div className="rounded-xl border border-zinc-200 bg-white p-3 space-y-2">
-              <div className="font-semibold text-zinc-900">
+            <div className="glass-subtle rounded-xl p-3 space-y-2">
+              <div className="font-semibold text-zinc-900 dark:text-zinc-100">
                 Bangladeshi Structure Details
               </div>
               {(
@@ -836,14 +838,15 @@ export function RightPanel() {
                   { key: "showChajja", label: "Window/Door Sunshades (Chajja)" },
                   { key: "showBoundaryWall", label: "Boundary Wall, Gate & Driveway" },
                   { key: "showTrees", label: "Trees & Shrubs" },
-                  { key: "showRoad", label: "Front Road Strip" },
+                  { key: "showRoad", label: "Front Road & Walkway" },
+                  { key: "showElectrical", label: "Ceiling Fans, Lights & Switches" },
                 ] as const
               ).map((item) => (
                 <label
                   key={item.key}
                   className="flex items-center justify-between gap-2 py-0.5 cursor-pointer"
                 >
-                  <span className="text-zinc-700">{item.label}</span>
+                  <span className="text-zinc-800 dark:text-zinc-200">{item.label}</span>
                   <input
                     type="checkbox"
                     checked={Boolean(details[item.key])}
@@ -860,51 +863,51 @@ export function RightPanel() {
 
         {tab === "summary" && (
           <div className="space-y-3 text-xs">
-            <div className="rounded-xl border border-zinc-200 bg-white p-3 space-y-1.5">
+            <div className="glass-subtle rounded-xl p-3 space-y-1.5">
               <div className="flex justify-between">
-                <span className="text-zinc-500">{t.plotArea}</span>
+                <span className="text-zinc-600 dark:text-zinc-400">{t.plotArea}</span>
                 <span className="font-mono font-medium">{plotArea} sq ft</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-zinc-500">{t.floorBuiltArea}</span>
+                <span className="text-zinc-600 dark:text-zinc-400">{t.floorBuiltArea}</span>
                 <span className="font-mono font-medium">
                   {activeBuiltArea} sq ft
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-zinc-500">{t.totalBuiltArea}</span>
+                <span className="text-zinc-600 dark:text-zinc-400">{t.totalBuiltArea}</span>
                 <span className="font-mono font-medium">
                   {totalBuiltArea} sq ft
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-zinc-500">{t.groundCoverage}</span>
+                <span className="text-zinc-600 dark:text-zinc-400">{t.groundCoverage}</span>
                 <span className="font-mono font-medium">{groundCoverage}%</span>
               </div>
             </div>
 
             {design.futureFoundation && (
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-2.5 text-[11px] text-[#14532d]">
+              <div className="glass-subtle rounded-xl border border-emerald-400/40 p-2.5 text-[11px] text-[#14532d] dark:text-emerald-300">
                 Foundation planned for extra future floors (exposed vertical steel
                 rods shown on top columns in 3D).
               </div>
             )}
 
             <div className="space-y-1">
-              <div className="font-medium text-zinc-800">
+              <div className="font-medium text-zinc-900 dark:text-zinc-100">
                 {getFloorLabel(activeFloorIndex, lang)} — {t.rooms}
               </div>
               {floor?.rooms.length === 0 ? (
-                <div className="text-zinc-400 text-[11px]">No rooms yet.</div>
+                <div className="text-zinc-500 dark:text-zinc-400 text-[11px]">No rooms yet.</div>
               ) : (
-                <div className="divide-y divide-zinc-100 border border-zinc-200 rounded-xl overflow-hidden">
+                <div className="glass-subtle divide-y divide-black/5 dark:divide-white/10 rounded-xl overflow-hidden">
                   {floor?.rooms.map((r) => (
                     <div
                       key={r.id}
-                      className="px-2.5 py-1.5 flex items-center justify-between gap-2 bg-white"
+                      className="px-2.5 py-1.5 flex items-center justify-between gap-2"
                     >
-                      <span className="truncate text-zinc-800">{r.name}</span>
-                      <span className="font-mono text-[11px] text-zinc-500 shrink-0">
+                      <span className="truncate text-zinc-800 dark:text-zinc-100">{r.name}</span>
+                      <span className="font-mono text-[11px] text-zinc-600 dark:text-zinc-400 shrink-0">
                         {formatFeetInches(r.width)}×{formatFeetInches(r.length)} (
                         {Math.round(r.width * r.length)})
                       </span>
@@ -914,8 +917,8 @@ export function RightPanel() {
               )}
             </div>
 
-            <div className="rounded-xl border border-zinc-200 bg-white p-2.5 space-y-1.5">
-              <div className="text-[11px] font-semibold text-zinc-700">
+            <div className="glass-subtle rounded-xl p-2.5 space-y-1.5">
+              <div className="text-[11px] font-semibold text-zinc-800 dark:text-zinc-100">
                 {lang === "bn" ? "ঘরের রঙের তালিকা" : "Room Color Legend"}
               </div>
               <div className="grid grid-cols-2 gap-1.5">
@@ -930,7 +933,7 @@ export function RightPanel() {
                           borderColor: st.accent,
                         }}
                       />
-                      <span className="text-[10px] text-zinc-600 truncate">
+                      <span className="text-[10px] text-zinc-700 dark:text-zinc-300 truncate">
                         {lang === "bn" ? r.bn : r.en}
                       </span>
                     </div>
@@ -939,7 +942,7 @@ export function RightPanel() {
               </div>
             </div>
 
-            <p className="text-[11px] text-zinc-400 leading-relaxed pt-2 border-t border-zinc-100">
+            <p className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-relaxed pt-2 border-t border-black/10 dark:border-white/10">
               {t.disclaimer}
             </p>
           </div>

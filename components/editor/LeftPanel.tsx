@@ -179,42 +179,44 @@ export function LeftPanel({ onItemAdded }: { onItemAdded?: () => void }) {
   }
 
   return (
-    <div className="flex flex-col h-full bg-[#f8f8f6]">
-      <div className="grid grid-cols-4 border-b border-zinc-200 p-1 gap-1 shrink-0 bg-white">
-        {(
-          [
-            { id: "rooms", label: t.rooms },
-            { id: "stairs", label: t.stairs },
-            { id: "furniture", label: t.furniture },
-            { id: "openings", label: lang === "bn" ? "দরজা" : "Doors" },
-          ] as const
-        ).map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => setTab(item.id)}
-            className={`py-2 px-1 text-[11px] font-medium rounded-lg transition-colors cursor-pointer truncate ${
-              tab === item.id
-                ? "bg-[#14532d] text-white"
-                : "text-zinc-600 hover:bg-zinc-100"
-            }`}
-          >
-            {item.label}
-          </button>
-        ))}
+    <div className="flex flex-col h-full bg-transparent text-zinc-900 dark:text-zinc-100">
+      <div className="px-2.5 pt-2.5 shrink-0">
+        <div className="glass-subtle grid grid-cols-4 p-1 gap-1 rounded-xl">
+          {(
+            [
+              { id: "rooms", label: t.rooms },
+              { id: "stairs", label: t.stairs },
+              { id: "furniture", label: t.furniture },
+              { id: "openings", label: lang === "bn" ? "দরজা" : "Doors" },
+            ] as const
+          ).map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setTab(item.id)}
+              className={`py-2 px-1 text-[11px] font-medium rounded-lg transition-all cursor-pointer truncate ${
+                tab === item.id
+                  ? "btn-accent-gradient shadow-xs"
+                  : "text-zinc-700 dark:text-zinc-300 hover:bg-white/40 dark:hover:bg-white/10"
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-3 space-y-2">
+      <div className="flex-1 overflow-y-auto p-2.5 space-y-2">
         {tab === "rooms" && (
           <div className="space-y-2">
-            <label className="flex items-center gap-2 rounded-xl border border-zinc-200 bg-white px-2.5 py-2 cursor-pointer">
+            <label className="glass-subtle flex items-center gap-2 rounded-xl px-2.5 py-2 cursor-pointer">
               <input
                 type="checkbox"
                 checked={includeCommonObjects}
                 onChange={(e) => setIncludeCommonObjects(e.target.checked)}
                 className="h-4 w-4 accent-[#14532d]"
               />
-              <span className="text-[11px] font-medium text-zinc-800">
+              <span className="text-[11px] font-medium text-zinc-800 dark:text-zinc-200">
                 {lang === "bn"
                   ? "প্রয়োজনীয় আসবাবপত্রসহ যোগ করুন"
                   : "Include readymade objects"}
@@ -241,7 +243,7 @@ export function LeftPanel({ onItemAdded }: { onItemAdded?: () => void }) {
                       });
                       onItemAdded?.();
                     }}
-                    className="min-h-12 w-full rounded-xl border border-zinc-200 bg-white hover:border-[#14532d] hover:shadow-xs px-2.5 py-2 text-left transition-all cursor-pointer flex items-center gap-2.5"
+                    className="glass-subtle min-h-12 w-full rounded-xl hover:-translate-y-0.5 hover:border-[#14532d]/60 hover:shadow-md px-2.5 py-2 text-left transition-all cursor-pointer flex items-center gap-2.5 active:scale-[0.99]"
                   >
                     <span
                       className="w-8 h-8 rounded-lg border shrink-0 flex items-center justify-center shadow-2xs"
@@ -253,13 +255,13 @@ export function LeftPanel({ onItemAdded }: { onItemAdded?: () => void }) {
                       <RoomTypeIcon type={tmpl.type} color={style.accent} />
                     </span>
                     <div className="flex-1 min-w-0">
-                      <div className="text-xs font-medium text-zinc-900 truncate">
+                      <div className="text-xs font-medium text-zinc-900 dark:text-zinc-100 truncate">
                         {lang === "bn" ? tmpl.bn : tmpl.en}{" "}
-                        <span className="font-normal text-zinc-400 text-[10px]">
+                        <span className="font-normal text-zinc-500 dark:text-zinc-400 text-[10px]">
                           ({lang === "bn" ? tmpl.en : tmpl.bn})
                         </span>
                       </div>
-                      <div className="text-[10px] text-zinc-500 truncate">
+                      <div className="text-[10px] text-zinc-600 dark:text-zinc-400 truncate">
                         {includeCommonObjects
                           ? lang === "bn"
                             ? tmpl.presetBn
@@ -267,7 +269,7 @@ export function LeftPanel({ onItemAdded }: { onItemAdded?: () => void }) {
                           : `${tmpl.defaultWidth}' × ${tmpl.defaultLength}'`}
                       </div>
                     </div>
-                    <span className="text-[11px] font-mono text-zinc-500 shrink-0">
+                    <span className="text-[11px] font-mono text-zinc-600 dark:text-zinc-400 shrink-0">
                       {tmpl.defaultWidth}&apos;×{tmpl.defaultLength}&apos;
                     </span>
                   </button>
@@ -290,16 +292,16 @@ export function LeftPanel({ onItemAdded }: { onItemAdded?: () => void }) {
                 key={s.type}
                 type="button"
                 onClick={() => handleAddStair(s.type)}
-                className="min-h-12 w-full rounded-xl border border-zinc-200 bg-white hover:border-[#14532d] hover:shadow-xs px-3.5 py-2.5 text-left transition-all cursor-pointer flex items-center gap-3"
+                className="glass-subtle min-h-12 w-full rounded-xl hover:-translate-y-0.5 hover:border-[#14532d]/60 hover:shadow-md px-3 py-2.5 text-left transition-all cursor-pointer flex items-center gap-3 active:scale-[0.99]"
               >
-                <span className="w-8 h-8 rounded-lg border border-zinc-200 bg-zinc-50 flex items-center justify-center shrink-0">
+                <span className="w-8 h-8 rounded-lg border border-zinc-200/80 bg-white/90 flex items-center justify-center shrink-0">
                   <StairTypeIcon type={s.type} />
                 </span>
                 <div>
-                  <div className="text-xs font-medium text-zinc-900">
+                  <div className="text-xs font-medium text-zinc-900 dark:text-zinc-100">
                     {lang === "bn" ? s.bn : s.en}
                   </div>
-                  <div className="text-[11px] text-zinc-500">
+                  <div className="text-[11px] text-zinc-600 dark:text-zinc-400">
                     {lang === "bn" ? s.en : s.bn} • 6.5&quot; / 10&quot;
                   </div>
                 </div>
@@ -327,9 +329,9 @@ export function LeftPanel({ onItemAdded }: { onItemAdded?: () => void }) {
                   });
                   onItemAdded?.();
                 }}
-                className="min-h-11 w-full rounded-xl border border-zinc-200 bg-white hover:border-[#14532d] hover:shadow-xs px-2.5 py-2 text-left transition-all cursor-pointer flex items-center gap-2.5"
+                className="glass-subtle min-h-12 w-full rounded-xl hover:-translate-y-0.5 hover:border-[#14532d]/60 hover:shadow-md px-2.5 py-2 text-left transition-all cursor-pointer flex items-center gap-2.5 active:scale-[0.99]"
               >
-                <span className="w-8 h-8 rounded-lg border border-zinc-200 bg-zinc-50 flex items-center justify-center p-1 shrink-0">
+                <span className="w-8 h-8 rounded-lg border border-zinc-200/80 bg-white/90 flex items-center justify-center p-1 shrink-0">
                   <svg
                     viewBox={`-1 -1 ${item.defaultWidth + 2} ${item.defaultLength + 2}`}
                     className="w-full h-full"
@@ -351,14 +353,14 @@ export function LeftPanel({ onItemAdded }: { onItemAdded?: () => void }) {
                   </svg>
                 </span>
                 <div className="flex-1 min-w-0">
-                  <div className="text-xs font-medium text-zinc-900 truncate">
+                  <div className="text-xs font-medium text-zinc-900 dark:text-zinc-100 truncate">
                     {lang === "bn" ? item.bn : item.en}
                   </div>
-                  <div className="text-[11px] text-zinc-500 truncate">
+                  <div className="text-[11px] text-zinc-600 dark:text-zinc-400 truncate">
                     {lang === "bn" ? item.en : item.bn}
                   </div>
                 </div>
-                <span className="text-[11px] font-mono text-zinc-500 shrink-0">
+                <span className="text-[11px] font-mono text-zinc-600 dark:text-zinc-400 shrink-0">
                   {item.defaultWidth}&apos;×{item.defaultLength}&apos;
                 </span>
               </button>
@@ -369,7 +371,7 @@ export function LeftPanel({ onItemAdded }: { onItemAdded?: () => void }) {
         {tab === "openings" && (
           <div className="space-y-2.5">
             {(!floor || floor.rooms.length === 0) ? (
-              <p className="text-xs text-zinc-500 p-2">
+              <p className="glass-subtle rounded-xl text-xs text-zinc-600 dark:text-zinc-300 p-3">
                 Add a room first, then tap Door or Window to place it on a wall.
               </p>
             ) : (
@@ -377,16 +379,16 @@ export function LeftPanel({ onItemAdded }: { onItemAdded?: () => void }) {
                 <button
                   type="button"
                   onClick={() => handleAddOpening("door")}
-                  className="min-h-12 w-full rounded-xl border border-zinc-200 bg-white hover:border-[#14532d] px-3 py-2 text-left cursor-pointer flex items-center gap-2.5"
+                  className="glass-subtle min-h-12 w-full rounded-xl hover:-translate-y-0.5 hover:border-[#14532d]/60 hover:shadow-md px-3 py-2 text-left cursor-pointer flex items-center gap-2.5 active:scale-[0.99]"
                 >
                   <span className="w-8 h-8 rounded-lg border border-amber-200 bg-amber-50 flex items-center justify-center shrink-0">
                     <DoorOpen className="w-4 h-4 text-[#78350f]" />
                   </span>
                   <div className="min-w-0">
-                    <div className="text-xs font-medium text-zinc-900">
+                    <div className="text-xs font-medium text-zinc-900 dark:text-zinc-100">
                       + {lang === "bn" ? "দরজা যোগ করুন" : "Add Door (3' × 7')"}
                     </div>
-                    <div className="text-[11px] text-zinc-500">
+                    <div className="text-[11px] text-zinc-600 dark:text-zinc-400">
                       Places on selected or first room
                     </div>
                   </div>
@@ -394,16 +396,16 @@ export function LeftPanel({ onItemAdded }: { onItemAdded?: () => void }) {
                 <button
                   type="button"
                   onClick={() => handleAddOpening("window")}
-                  className="min-h-12 w-full rounded-xl border border-zinc-200 bg-white hover:border-[#14532d] px-3 py-2 text-left cursor-pointer flex items-center gap-2.5"
+                  className="glass-subtle min-h-12 w-full rounded-xl hover:-translate-y-0.5 hover:border-[#14532d]/60 hover:shadow-md px-3 py-2 text-left cursor-pointer flex items-center gap-2.5 active:scale-[0.99]"
                 >
                   <span className="w-8 h-8 rounded-lg border border-sky-200 bg-sky-50 flex items-center justify-center shrink-0">
                     <AppWindow className="w-4 h-4 text-[#0284c7]" />
                   </span>
                   <div className="min-w-0">
-                    <div className="text-xs font-medium text-zinc-900">
+                    <div className="text-xs font-medium text-zinc-900 dark:text-zinc-100">
                       + {lang === "bn" ? "জানালা যোগ করুন" : "Add Window (4' × 4')"}
                     </div>
-                    <div className="text-[11px] text-zinc-500">
+                    <div className="text-[11px] text-zinc-600 dark:text-zinc-400">
                       Places on selected or first room
                     </div>
                   </div>

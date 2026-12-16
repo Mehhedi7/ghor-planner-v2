@@ -164,19 +164,34 @@ export function usePbrTextureCatalog(
   }, [qualityTier, enabled, version]);
 }
 
+function hashSeedOffset(seed?: string): [number, number] {
+  if (!seed) return [0, 0];
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i++) {
+    h ^= seed.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  const u = ((h >>> 0) % 100) / 100;
+  const v = (((h >>> 8) >>> 0) % 100) / 100;
+  return [u, v];
+}
+
 export function useScaledPbrMaps(
   group: LoadedTextureGroup | undefined,
   repeatU: number,
-  repeatV: number
+  repeatV: number,
+  offsetSeed?: string
 ): LoadedTextureGroup {
   const rU = Math.max(0.5, Math.round(repeatU * 4) / 4);
   const rV = Math.max(0.5, Math.round(repeatV * 4) / 4);
+  const [offU, offV] = useMemo(() => hashSeedOffset(offsetSeed), [offsetSeed]);
 
   const scaled = useMemo<LoadedTextureGroup>(() => {
     const cloneScaled = (tex: THREE.Texture | null | undefined) => {
       if (!tex) return null;
       const c = tex.clone();
       c.repeat.set(rU, rV);
+      c.offset.set(offU, offV);
       c.needsUpdate = true;
       return c;
     };
@@ -185,7 +200,7 @@ export function useScaledPbrMaps(
       rough: cloneScaled(group?.rough),
       normal: cloneScaled(group?.normal),
     };
-  }, [group?.diff, group?.rough, group?.normal, rU, rV]);
+  }, [group?.diff, group?.rough, group?.normal, rU, rV, offU, offV]);
 
   useEffect(() => {
     return () => {
@@ -202,30 +217,31 @@ export function getRoomFloorPbrConfig(type: RoomType): {
   surface: PbrSurfaceKey;
   tint: string;
   roughness: number;
+  envMapIntensity: number;
 } {
   const st = ROOM_STYLES[type] || ROOM_STYLES.bedroom;
   switch (type) {
     case "bedroom":
     case "master_bedroom":
-      return { surface: "wood_plank", tint: "#f0e3d0", roughness: 0.58 };
+      return { surface: "wood_plank", tint: "#f0e3d0", roughness: 0.44, envMapIntensity: 0.92 };
     case "bathroom":
-      return { surface: "bath_tile", tint: "#eef6ff", roughness: 0.24 };
+      return { surface: "bath_tile", tint: "#eef6ff", roughness: 0.16, envMapIntensity: 1.35 };
     case "drawing":
     case "dining":
     case "corridor":
-      return { surface: "porcelain_tile", tint: "#f8f4ee", roughness: 0.34 };
+      return { surface: "porcelain_tile", tint: "#f8f4ee", roughness: 0.24, envMapIntensity: 1.18 };
     case "kitchen":
-      return { surface: "porcelain_tile", tint: "#e9edf2", roughness: 0.38 };
+      return { surface: "porcelain_tile", tint: "#e9edf2", roughness: 0.28, envMapIntensity: 1.08 };
     case "prayer":
-      return { surface: "porcelain_tile", tint: "#e0f2e6", roughness: 0.42 };
+      return { surface: "porcelain_tile", tint: "#e0f2e6", roughness: 0.34, envMapIntensity: 1.0 };
     case "veranda":
     case "garage":
     case "store":
     case "lift":
     case "staircase":
-      return { surface: "concrete", tint: st.fill, roughness: 0.88 };
+      return { surface: "concrete", tint: st.fill, roughness: 0.9, envMapIntensity: 0.55 };
     default:
-      return { surface: "porcelain_tile", tint: st.fill, roughness: 0.5 };
+      return { surface: "porcelain_tile", tint: st.fill, roughness: 0.42, envMapIntensity: 0.95 };
   }
 }
 

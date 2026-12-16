@@ -138,9 +138,9 @@ function WindowGrillMesh({
         >
           <boxGeometry args={b.size} />
           <meshStandardMaterial
-            color={showSolid ? "#3f4650" : "#52525b"}
-            metalness={0.7}
-            roughness={0.35}
+            color={showSolid ? "#252b32" : "#52525b"}
+            metalness={0.76}
+            roughness={0.34}
             clippingPlanes={clipPlanes}
           />
         </mesh>
@@ -210,7 +210,7 @@ function VerandaRailingMesh({
       {dirs.map((d) => {
         if (!isExteriorRoomWall(room, d.dir, allRooms)) return null;
         const postCount = Math.max(2, Math.floor(d.len / 2.2) + 1);
-        const railColor = style === "ms_pipe" ? "#8b949e" : "#374151";
+        const railColor = style === "ms_pipe" ? "#2d343d" : "#22272e";
         const balusterCount =
           style === "grille"
             ? Math.max(4, Math.floor(d.len / 0.6))
@@ -267,8 +267,8 @@ function VerandaRailingMesh({
                     ]}
                   />
                   <meshStandardMaterial
-                    color={showSolid ? "#4b5563" : "#52525b"}
-                    metalness={0.72}
+                    color={showSolid ? "#272d35" : "#52525b"}
+                    metalness={0.74}
                     roughness={0.32}
                     clippingPlanes={clipPlanes}
                   />
@@ -774,6 +774,99 @@ export function FloorStructureDetails3D({
           </group>
         </group>
       )}
+
+      {/* 6. Ceiling Fans, Lights & Wall Electrical Switchboards visible on Cutaway / Open Roof */}
+      {details.showElectrical !== false &&
+        (!showRoof || clipPlanes.length > 0) &&
+        showSolid && (
+          <group>
+            {floor.rooms
+              .filter(
+                (r) =>
+                  r.width >= 6 &&
+                  r.length >= 6 &&
+                  r.type !== "bathroom" &&
+                  r.type !== "staircase" &&
+                  r.type !== "lift"
+              )
+              .map((r) => {
+                const rx = r.x + r.width / 2 - plotW / 2;
+                const rz = r.y + r.length / 2 - plotL / 2;
+                const swX = r.x + 1.4 - plotW / 2;
+                const swZ = r.y + wallThickFt + 0.04 - plotL / 2;
+                return (
+                  <group key={`elec_${r.id}`}>
+                    {(r.type === "bedroom" ||
+                      r.type === "master_bedroom" ||
+                      r.type === "drawing" ||
+                      r.type === "dining") && (
+                      <group position={[rx, floorH - 1.15, rz]}>
+                        <mesh position={[0, 0.55, 0]}>
+                          <cylinderGeometry args={[0.06, 0.06, 1.1, 8]} />
+                          <meshStandardMaterial
+                            color="#e5e7eb"
+                            metalness={0.5}
+                            roughness={0.3}
+                            clippingPlanes={clipPlanes}
+                          />
+                        </mesh>
+                        <mesh>
+                          <cylinderGeometry args={[0.38, 0.42, 0.22, 12]} />
+                          <meshStandardMaterial
+                            color="#f4f4f5"
+                            roughness={0.28}
+                            metalness={0.25}
+                            clippingPlanes={clipPlanes}
+                          />
+                        </mesh>
+                        {[0, (2 * Math.PI) / 3, (4 * Math.PI) / 3].map((ang, bIdx) => (
+                          <group key={`fb_${bIdx}`} rotation={[0, ang, 0]}>
+                            <mesh position={[1.1, 0.02, 0]} rotation={[0.12, 0, 0]}>
+                              <boxGeometry args={[1.85, 0.035, 0.36]} />
+                              <meshStandardMaterial
+                                color="#fafafa"
+                                roughness={0.35}
+                                clippingPlanes={clipPlanes}
+                              />
+                            </mesh>
+                          </group>
+                        ))}
+                      </group>
+                    )}
+
+                    <mesh position={[rx + 1.6, floorH - 0.15, rz]}>
+                      <boxGeometry args={[1.8, 0.12, 0.18]} />
+                      <meshStandardMaterial
+                        color="#ffffff"
+                        emissive="#fff6e0"
+                        emissiveIntensity={0.45}
+                        clippingPlanes={clipPlanes}
+                      />
+                    </mesh>
+
+                    <group position={[swX, 4.2, swZ]}>
+                      <mesh>
+                        <boxGeometry args={[0.72, 0.44, 0.06]} />
+                        <meshStandardMaterial
+                          color="#f8fafc"
+                          roughness={0.25}
+                          clippingPlanes={clipPlanes}
+                        />
+                      </mesh>
+                      <mesh position={[0, 0, 0.035]}>
+                        <boxGeometry args={[0.48, 0.2, 0.02]} />
+                        <meshStandardMaterial
+                          color="#cbd5e1"
+                          roughness={0.4}
+                          clippingPlanes={clipPlanes}
+                        />
+                      </mesh>
+                    </group>
+                  </group>
+                );
+              })}
+          </group>
+        )}
     </group>
   );
 }
@@ -1058,6 +1151,23 @@ export function SiteContext3D({
             {showEdges && <Edges color="#18181b" threshold={15} />}
           </mesh>
         </group>
+      )}
+
+      {/* Clean Paved Entrance Walkway when Boundary Wall is off and Road is visible */}
+      {!details.showBoundaryWall && details.showRoad && (
+        <mesh
+          position={[centerX, -0.015, (envMaxZ + wallS + 1.4) / 2]}
+          rotation={[-Math.PI / 2, 0, 0]}
+          receiveShadow={showSolid}
+        >
+          <planeGeometry args={[Math.min(10, Math.max(5.5, totalSpanW * 0.22)), Math.max(4, wallS + 1.8 - envMaxZ)]} />
+          <meshStandardMaterial
+            color={showSolid ? "#b5ada0" : "#ffffff"}
+            roughness={0.9}
+            clippingPlanes={clipPlanes}
+          />
+          {showEdges && <Edges color="#52525b" threshold={15} />}
+        </mesh>
       )}
 
       {/* Optional Front Asphalt Road Strip */}

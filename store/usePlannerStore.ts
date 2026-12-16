@@ -54,6 +54,11 @@ interface PlannerState {
   cutawayPct: number; // 100 = no cut, 0..99 slices roof/front wall
   cutawayAxis: CutawayAxis;
 
+  // Floating Glass UI visibility
+  uiLeftOpen: boolean;
+  uiRightOpen: boolean;
+  uiHidden: boolean;
+
   past: DesignData[];
   future: DesignData[];
 
@@ -87,6 +92,9 @@ interface PlannerState {
   setQualityTier: (q: QualityTier) => void;
   setCutawayPct: (pct: number) => void;
   setCutawayAxis: (axis: CutawayAxis) => void;
+  setUiLeftOpen: (open: boolean) => void;
+  setUiRightOpen: (open: boolean) => void;
+  setUiHidden: (hidden: boolean) => void;
   updateDetails: (patch: Partial<StructureDetailsConfig>) => void;
 
   addFloor: (copyFromIndex?: number) => void;
@@ -212,6 +220,9 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
   isMobileDevice: false,
   cutawayPct: 100,
   cutawayAxis: "height",
+  uiLeftOpen: true,
+  uiRightOpen: true,
+  uiHidden: false,
 
   past: [],
   future: [],
@@ -269,6 +280,9 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
   setExplodedGapFt: (explodedGapFt) => set({ explodedGapFt }),
   setGridSnapFt: (gridSnapFt) => set({ gridSnapFt }),
   setLang: (lang) => set({ lang }),
+  setUiLeftOpen: (uiLeftOpen) => set({ uiLeftOpen }),
+  setUiRightOpen: (uiRightOpen) => set({ uiRightOpen }),
+  setUiHidden: (uiHidden) => set({ uiHidden }),
   setSelected: (selected) =>
     set({ selected, selectedItems: selected ? [selected] : [] }),
   setSelectedItems: (items) => {
